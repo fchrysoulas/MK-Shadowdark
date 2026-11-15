@@ -5,19 +5,6 @@
 
   const FEATURE_SETTINGS = [
     {
-      key: "characterDashboard",
-      title: "Character Dashboard",
-      hint: "Configure the alternative Shadowdark character sheet and its visual theme.",
-      icon: "fas fa-user",
-      settings: ["characterDashboardEnabled", "characterDashboardTheme"],
-      sections: [
-        {
-          title: "General",
-          settings: ["characterDashboardEnabled", "characterDashboardTheme"]
-        }
-      ]
-    },
-    {
       key: "autoDamage",
       title: "Auto Damage",
       hint: "Configure automatic damage and healing application, timing, dice, and token feedback.",
@@ -209,35 +196,7 @@
         }
       ]
     },
-    {
-      key: "timePasses",
-      title: "Time Passes",
-      hint: "Configure the standalone Time Passes roll and its synchronized visual cues.",
-      icon: "fas fa-clock",
-      settings: [
-        "timePassesEnabled", "timePassesPreText", "timePassesEncounterText", "timePassesPreDurationMs",
-        "timePassesEncounterDurationMs", "timePassesPreShowProgress", "timePassesRollFormula", "timePassesRollFlavor",
-        "timePassesFontFamily", "timePassesTitleFontSizePx", "timePassesEncounterShowSkull",
-        "timePassesSkullIconPath", "timePassesSkullSizePx"
-      ]
-    },
-    {
-      key: "gmScreen",
-      title: "GM Screen",
-      hint: "Configure GM Screen encounter result presentation and diagnostics.",
-      icon: "fas fa-shield-halved",
-      settings: ["gmScreenEnabled", "gmScreenEncounterDebug"],
-      sections: [
-        {
-          title: "General",
-          settings: ["gmScreenEnabled"]
-        },
-        {
-          title: "Encounter Roll",
-          settings: ["gmScreenEncounterDebug"]
-        }
-      ]
-    },
+
     {
       key: "groupSheet",
       title: "Group Sheet",
@@ -285,9 +244,9 @@
     {
       key: "utilityRuntimes",
       title: "Utility Runtimes",
-      hint: "Enable or disable independent reporting, torch, source-table, and compatibility helpers.",
+      hint: "Enable or disable independent reporting, torch, and compatibility helpers.",
       icon: "fas fa-toolbox",
-      settings: ["chatReportingEnabled", "torchAttackEnabled", "sourceTablesEnabled", "automatedAnimationsCompatibilityEnabled"]
+      settings: ["chatReportingEnabled", "torchAttackEnabled", "automatedAnimationsCompatibilityEnabled"]
     },
     {
       key: "corpseToken",
@@ -332,61 +291,6 @@
 
   function localize(value) {
     return game.i18n?.localize?.(value) ?? String(value ?? "");
-  }
-
-  const TIME_PASSES_FONT_CHOICES = Object.freeze({
-    "var(--font-primary, serif)": "Foundry Primary (theme)",
-    "var(--font-monospace, monospace)": "Foundry Monospace (theme)",
-    "var(--font-mono, monospace)": "Foundry Mono (theme)",
-    serif: "Serif",
-    "sans-serif": "Sans Serif",
-    monospace: "Monospace",
-    "system-ui": "System UI",
-    "ui-serif": "UI Serif",
-    "ui-sans-serif": "UI Sans Serif",
-    "ui-monospace": "UI Monospace",
-    "Georgia, serif": "Georgia",
-    "\"Times New Roman\", serif": "Times New Roman",
-    "\"Signika\", sans-serif": "Signika",
-    "\"Segoe UI\", sans-serif": "Segoe UI",
-    "\"Old Newspaper Font\", serif": "Old Newspaper Font",
-    "\"Montserrat-SemiBold\", sans-serif": "Montserrat SemiBold",
-    "\"Montserrat-Regular\", sans-serif": "Montserrat Regular",
-    cursive: "Cursive",
-    fantasy: "Fantasy"
-  });
-
-  function timePassesFontFamilyChoices() {
-    const choices = { ...TIME_PASSES_FONT_CHOICES };
-    const addRegisteredFont = family => {
-      const normalized = String(family ?? "")
-        .trim()
-        .replace(/^(['"])(.*)\1$/, "$2")
-        .trim();
-      if (!normalized) return;
-
-      const value = `"${normalized.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
-      if (!Object.prototype.hasOwnProperty.call(choices, value)) choices[value] = normalized;
-    };
-
-    try {
-      const fontSet = globalThis.document?.fonts;
-      if (fontSet?.forEach) fontSet.forEach(fontFace => addRegisteredFont(fontFace?.family));
-      else if (fontSet) for (const fontFace of fontSet) addRegisteredFont(fontFace?.family);
-    } catch (_error) {
-      // Font enumeration is optional; the static Foundry and CSS choices remain available.
-    }
-
-    try {
-      const current = game.settings.get(MODULE_ID, "timePassesFontFamily");
-      if (current && !Object.prototype.hasOwnProperty.call(choices, current)) {
-        choices[current] = `${current} (current)`;
-      }
-    } catch (_error) {
-      // Settings may be queried before Foundry has finished initializing.
-    }
-
-    return choices;
   }
 
   function settingLabel(setting) {
@@ -584,38 +488,6 @@
 
   Hooks.once("init", () => {
     log("registering settings");
-
-    /* -------------------- */
-    /* Character Dashboard */
-    /* -------------------- */
-
-    registerSetting("characterDashboardEnabled", {
-      name: "MK_SHADOWDARK.dashboard.settingName",
-      hint: "MK_SHADOWDARK.dashboard.settingHint",
-      scope: "world",
-      config: false,
-      type: Boolean,
-      default: true,
-      onChange: value => {
-        refreshOpenActorSheets();
-        globalThis.MKShadowdarkCharacterDashboard?.setEnabled?.(value);
-        globalThis.MKShadowdarkItemDashboard?.setEnabled?.(value);
-      }
-    });
-
-    registerSetting("characterDashboardTheme", {
-      name: "MK_SHADOWDARK.dashboard.themeName",
-      hint: "MK_SHADOWDARK.dashboard.themeHint",
-      scope: "world",
-      config: true,
-      type: String,
-      default: "classic",
-      choices: {
-        classic: "MK_SHADOWDARK.dashboard.theme.classic",
-        osr: "MK_SHADOWDARK.dashboard.theme.osr"
-      },
-      onChange: refreshOpenActorSheets
-    });
 
     /* -------------------- */
     /* Journal Sheet        */
@@ -1044,15 +916,6 @@
       default: true
     });
 
-    registerSetting("sourceTablesEnabled", {
-      name: "Source Tables | Enabled",
-      hint: "Exposes the MK Shadowdark source-table importer and API. Existing imported RollTables remain intact while disabled.",
-      scope: "world",
-      config: true,
-      type: Boolean,
-      default: true
-    });
-
     registerSetting("automatedAnimationsCompatibilityEnabled", {
       name: "Automated Animations Compatibility | Enabled",
       hint: "Adds the Shadowdark item UUID compatibility flag used by Automated Animations.",
@@ -1129,8 +992,6 @@
       type: Boolean,
       default: false
     });
-
-
 
     /* -------------------- */
     /* Character Sheet      */
@@ -1685,183 +1546,6 @@
     registerSetting("tokenEquipmentDebug", {
       name: "Token Equipment Display | Debug Mode",
       hint: "Logs token equipment rendering and refresh details to the browser console.",
-      scope: "world",
-      config: true,
-      type: Boolean,
-      default: false
-    });
-
-    /* -------------------- */
-    /* Time Passes          */
-    /* -------------------- */
-
-    registerSetting("timePassesEnabled", {
-      name: "Time Passes | Enabled",
-      hint: "If enabled, the GM can show the synchronized Time Passes splash and make a standalone dice roll.",
-      scope: "world",
-      config: true,
-      type: Boolean,
-      default: true
-    });
-
-    registerSetting("timePassesPreText", {
-      name: "Time Passes | Text",
-      hint: "Text shown on the first splash screen.",
-      scope: "world",
-      config: true,
-      type: String,
-      default: "time passes..."
-    });
-
-    registerSetting("timePassesEncounterText", {
-      name: "Time Passes | Encounter Cue Text",
-      hint: "Text shown in the visual encounter cue when any rolled d6 shows 1.",
-      scope: "world",
-      config: true,
-      type: String,
-      default: "ENCOUNTER!"
-    });
-
-    registerSetting("timePassesPreDurationMs", {
-      name: "Time Passes | Duration (ms)",
-      hint: "Duration of the first splash screen in milliseconds.",
-      scope: "world",
-      config: true,
-      type: Number,
-      default: 2000,
-      range: {
-        min: 200,
-        max: 10000,
-        step: 100
-      }
-    });
-
-    registerSetting("timePassesEncounterDurationMs", {
-      name: "Time Passes | Encounter Cue Duration (ms)",
-      hint: "Duration of the visual encounter cue shown when any rolled d6 shows 1.",
-      scope: "world",
-      config: true,
-      type: Number,
-      default: 2000,
-      range: {
-        min: 200,
-        max: 10000,
-        step: 100
-      }
-    });
-
-    registerSetting("timePassesPreShowProgress", {
-      name: "Time Passes | Show Progress Bar",
-      hint: "If enabled, the first splash screen shows a progress bar.",
-      scope: "world",
-      config: true,
-      type: Boolean,
-      default: true
-    });
-
-    registerSetting("timePassesRollFormula", {
-      name: "Time Passes | Default Dice",
-      hint: "Default standalone roll when Time Passes prompts outside the GM Screen. Supported values are 1d6, 2d6, and 3d6.",
-      scope: "world",
-      config: true,
-      type: String,
-      default: "1d6"
-    });
-
-    registerSetting("timePassesRollFlavor", {
-      name: "Time Passes | Roll Flavor",
-      hint: "Flavor text shown with the roll in chat.",
-      scope: "world",
-      config: true,
-      type: String,
-      default: "⏳"
-    });
-
-    registerSetting("timePassesFontFamily", {
-      name: "Time Passes | Font Family",
-      hint: "Choose the CSS font family for the splash text. The list includes common Foundry/module fonts, generic CSS families, and fonts registered in the current browser session.",
-      scope: "world",
-      config: true,
-      type: String,
-      choices: timePassesFontFamilyChoices,
-      default: "var(--font-primary, serif)"
-    });
-
-    registerSetting("timePassesTitleFontSizePx", {
-      name: "Time Passes | Title Font Size (px)",
-      hint: "Font size of splash titles. Default 44.",
-      scope: "world",
-      config: true,
-      type: Number,
-      default: 44,
-      range: {
-        min: 12,
-        max: 120,
-        step: 1
-      }
-    });
-
-    registerSetting("timePassesEncounterShowSkull", {
-      name: "Time Passes | Encounter Cue Shows Skull",
-      hint: "Show the original skull icon in the visual encounter cue.",
-      scope: "world",
-      config: true,
-      type: Boolean,
-      default: true
-    });
-
-    registerSetting("timePassesSkullIconPath", {
-      name: "Time Passes | Encounter Cue Skull Path",
-      hint: "Image used by the visual encounter cue.",
-      scope: "world",
-      config: true,
-      type: String,
-      filePicker: "image",
-      default: "icons/svg/skull.svg"
-    });
-
-    registerSetting("timePassesSkullSizePx", {
-      name: "Time Passes | Encounter Cue Skull Size (px)",
-      hint: "Pixel size of the visual encounter cue skull.",
-      scope: "world",
-      config: true,
-      type: Number,
-      default: 34,
-      range: {
-        min: 8,
-        max: 128,
-        step: 1
-      }
-    });
-
-    /* -------------------- */
-    /* GM Screen            */
-    /* -------------------- */
-
-    registerSetting("gmScreenEnabled", {
-      name: "GM Screen | Enabled",
-      hint: "Adds and enables the MK-Shadowdark GM Screen scene control and runtime. Disabling closes an open GM Screen; a reload may be required to restore it after re-enabling.",
-      scope: "world",
-      config: true,
-      type: Boolean,
-      default: true,
-      onChange: value => {
-        if (value === false) void globalThis.game?.modules?.get?.(MODULE_ID)?.api?.gmScreen?.close?.();
-      }
-    });
-
-    registerSetting("gmScreenEncounterDebug", {
-      name: "GM Screen | Encounter Roll Debug Mode",
-      hint: "When enabled, Roll Encounter Journal pages show dice formulas, roll totals, and result numbers. When disabled, pages keep the encounter context and result text but hide dice, roll details, and result numbers.",
-      scope: "world",
-      config: true,
-      type: Boolean,
-      default: false
-    });
-
-    registerSetting("gmScreenTavernDebug", {
-      name: "GM Screen | Tavern Generator Debug Mode",
-      hint: "When enabled, Tavern Journal pages show source tables, dice formulas, roll totals, and result numbers. When disabled, pages show the tavern overview and generated food and drinks without roll details.",
       scope: "world",
       config: true,
       type: Boolean,

@@ -328,54 +328,6 @@ test("a failed chat request leaves inventories unchanged and clears its pending 
   assert.deepEqual(f.operations, []);
 });
 
-test("Character Dashboard Quick Slots await Group and selected Boat moves without a second import", async () => {
-  const f = fixture();
-  f.target.items.set("gear", { id: "gear", parent: f.target, name: "An unrelated item with the same id" });
-  let Sheet;
-  class NativeSheet {
-    constructor(actor) { this.actor = actor; }
-    static get defaultOptions() { return {}; }
-    _onDrop() { assert.fail("A Quick Slot drop must not reach native copying"); }
-    render() {}
-  }
-  game.system = { id: "shadowdark", sheets: { PlayerSheetSD: NativeSheet } };
-  game.modules = new Map();
-  game.i18n = { localize: key => key };
-  foundry.utils.mergeObject = (base, options) => ({ ...base, ...options });
-  foundry.documents = { collections: { Actors: { registerSheet: (_scope, cls) => { Sheet = cls; } } } };
-  await import("../scripts/character-dashboard/character-dashboard.js");
-  hooks.get("init")[0]();
-  const slot = { dataset: { quickSlot: "quick1" }, matches: selector => selector.includes("quickslot") };
-  const drop = {
-    preventDefault() {}, stopPropagation() {}, target: { closest: () => slot },
-    dataTransfer: { getData: () => JSON.stringify(f.drag) },
-  };
-  await new Sheet(f.target)._onDrop(drop);
-  assert.equal(f.source.items.size, 0);
-  assert.equal(f.target.items.size, 2);
-  const item = [...f.target.items].find(item => item.id !== "gear");
-  assert.deepEqual(f.target.changes, { "flags.mk-shadowdark.quickSlots": [item.id, null, null] });
-
-  f.source.type = "mk-shadowdark.boat";
-  f.source.group = false;
-  f.itemData.system.quantity = 4;
-  f.itemData.system.slots = { per_slot: 1 };
-  f.source.items.set(f.item.id, f.item);
-  f.documents.set(f.item.uuid, f.item);
-  f.drag[MODULE_ID] = { cargoTransfer: {
-    sourceActorUuid: f.source.uuid, sourceItemId: f.item.id, sourceItemUuid: f.item.uuid,
-    quantity: 1, sourceQuantity: 4,
-  } };
-  await new Sheet(f.target)._onDrop(drop);
-  assert.equal(f.source.items.size, 1);
-  assert.equal(f.itemData.system.quantity, 3);
-  assert.equal(f.target.items.size, 3);
-  const cargo = [...f.target.items].find(entry => entry.id !== "gear" && entry.id !== item.id);
-  assert.equal(cargo.system.quantity, 1);
-  assert.deepEqual(cargo.flags, f.itemData.flags);
-  assert.deepEqual(cargo.effects, f.itemData.effects);
-  assert.deepEqual(f.target.changes, { "flags.mk-shadowdark.quickSlots": [cargo.id, null, null] });
-});
 
 test("a selected card transfers one ordinary item or one per-slot ammunition bundle", async () => {
   for (const [quantity, perSlot, count] of [[4, 1, 1], [45, 20, 20], [45, 20, 5]]) {

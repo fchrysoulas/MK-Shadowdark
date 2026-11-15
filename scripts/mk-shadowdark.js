@@ -1,5 +1,7 @@
 import "./compatibility/active-effect-class-values.js";
 import "./compatibility/item-piles-sheets.js";
+import { installCharacterSheetIntegration } from "./libs/character-sheet-integration.js";
+import { installGmToolsIntegration } from "./libs/gm-tools-integration.js";
 
 (() => {
   const MODULE_ID = "mk-shadowdark";
@@ -31,6 +33,8 @@ import "./compatibility/item-piles-sheets.js";
     const api = ensureApiNamespace();
 
     if (api) {
+      installCharacterSheetIntegration(api);
+      installGmToolsIntegration(api);
       // Base Management was removed from mk-shadowdark.
       // Keep a harmless compatibility stub so old macros/modules that call it
       // fail gracefully instead of trying to create the removed dotted actor type.

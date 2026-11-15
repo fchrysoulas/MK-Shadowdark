@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 const runtime = fs.readFileSync(
-  new URL("../scripts/gm-screen/workspace-refactor.js", import.meta.url),
+  new URL("../scripts/libs/legacy-encounter-settings.js", import.meta.url),
   "utf8",
 );
 

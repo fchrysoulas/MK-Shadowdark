@@ -15,14 +15,12 @@ const settings = source("scripts/libs/settings.js");
 const MASTER_SETTINGS = [
   "journalSheetEnabled",
   "quickdrawEnabled",
-  "gmScreenEnabled",
   "groupEncountersEnabled",
   "targetingAssistantEnabled",
   "targetedSpellDcEnabled",
   "spellEffectsEnabled",
   "chatReportingEnabled",
   "torchAttackEnabled",
-  "sourceTablesEnabled",
   "automatedAnimationsCompatibilityEnabled",
 ];
 
@@ -42,10 +40,9 @@ test("runtime switches are grouped with the feature controls they govern", () =>
   const menuGroups = [
     ["quickdrawEnabled", "quickdrawIconEnabled"],
     ["journalSheetEnabled", "journalSheetDefault"],
-    ["gmScreenEnabled", "gmScreenEncounterDebug"],
     ["enableGroupActors", "groupEncountersEnabled"],
     ["targetingAssistantEnabled", "targetedSpellDcEnabled", "spellEffectsEnabled"],
-    ["chatReportingEnabled", "torchAttackEnabled", "sourceTablesEnabled", "automatedAnimationsCompatibilityEnabled"],
+    ["chatReportingEnabled", "torchAttackEnabled", "automatedAnimationsCompatibilityEnabled"],
   ];
 
   for (const keys of menuGroups) {
@@ -63,16 +60,10 @@ test("Journal Sheet availability is separate from default selection", () => {
   assert.match(runtime, /setEnabled: value => registerJournalSheet/);
 });
 
-test("Character Dashboard, GM Screen, and Group Sheet skip registration when disabled", () => {
-  const dashboard = source("scripts/character-dashboard/character-dashboard.js");
-  const gmScreen = source("scripts/gm-screen/gm-screen.js");
+test("Group Sheet skips registration when disabled", () => {
   const groupSheet = source("scripts/group-sheet/group-sheet.js");
   const groupRegistration = source("scripts/group-sheet/registration.js");
 
-  assert.match(dashboard, /setCharacterDashboardEnabled\(characterDashboardEnabled\(\)\)/);
-  assert.match(dashboard, /actors\.unregisterSheet/);
-  assert.match(gmScreen, /Hooks\?\.once\?\.\("init", \(\) => \{[\s\S]*?if \(isGmScreenEnabled\(\)\) registerSceneControl/);
-  assert.match(gmScreen, /Hooks\?\.once\?\.\("ready", \(\) => \{[\s\S]*?if \(isGmScreenEnabled\(\)\) registerActivePartyStatusRefresh/);
   assert.match(groupSheet, /if \(getSettingValue\("enableGroupActors", true\) === false\) return/);
   assert.match(groupRegistration, /if \(!isGroupSheetEnabled\(\)\) return false/);
 });
@@ -84,7 +75,6 @@ test("Quickdraw, targeting, spell effects, and utility runtimes honor their mast
   const spellEffects = source("scripts/spell-effects/spell-effects.js");
   const chatReporting = source("scripts/chat-reporting/chat-reporting.js");
   const torch = source("scripts/torch-attack/torch-attack.js");
-  const sourceTables = source("scripts/source-tables/source-table-importer.js");
   const automatedAnimations = source("scripts/compatibility/automated-animations.js");
 
   assert.match(quickdraw, /if \(!isQuickdrawEnabled\(\)\) \{[\s\S]*?clearQuickdrawUi/);
@@ -94,8 +84,6 @@ test("Quickdraw, targeting, spell effects, and utility runtimes honor their mast
   assert.match(spellEffects, /if \(!isSpellEffectsEnabled\(\)/);
   assert.match(chatReporting, /if \(!isChatReportingEnabled\(\)\) return/);
   assert.match(torch, /if \(!isTorchAttackEnabled\(\)\) return/);
-  assert.match(sourceTables, /if \(!isSourceTablesEnabled\(runtime\.game\)\)/);
-  assert.match(sourceTables, /if \(!isSourceTablesEnabled\(\)\)/);
   assert.match(automatedAnimations, /if \(!isCompatibilityEnabled\(\)\) return/);
 });
 

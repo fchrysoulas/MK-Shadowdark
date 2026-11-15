@@ -1,4 +1,5 @@
 const MODULE_ID = "mk-shadowdark";
+const GM_TOOLS_MODULE_ID = "mk-sd-gm-tools";
 
 const ENVIRONMENT_SCENE_FLAG = "encounterContext";
 const ENVIRONMENT_PROFILE_SCHEMA = 2;
@@ -182,6 +183,15 @@ function rawSceneFlag(scene, key) {
 
 function getSceneFlag(scene, key, fallback = undefined) {
   if (!scene) return fallback;
+  if (key === ENVIRONMENT_SCENE_FLAG) {
+    let context = scene.flags?.[GM_TOOLS_MODULE_ID]?.[key] ?? scene._source?.flags?.[GM_TOOLS_MODULE_ID]?.[key];
+    try {
+      context = scene.getFlag?.(GM_TOOLS_MODULE_ID, key) ?? context;
+    } catch (_error) {
+      // Saved context remains readable if the companion package is uninstalled.
+    }
+    if (context !== undefined) return context;
+  }
   try {
     const current = scene.getFlag?.(MODULE_ID, key);
     return current === undefined ? rawSceneFlag(scene, key) ?? fallback : current;
@@ -428,6 +438,22 @@ function sameSceneContext(left, right) {
     && left?.tableUuid === right?.tableUuid;
 }
 
+function environmentFlagScope(scene) {
+  const migrated = scene?.flags?.[GM_TOOLS_MODULE_ID]?.[ENVIRONMENT_SCENE_FLAG]
+    ?? scene?._source?.flags?.[GM_TOOLS_MODULE_ID]?.[ENVIRONMENT_SCENE_FLAG];
+  return migrated !== undefined || globalThis.game?.modules?.get?.(GM_TOOLS_MODULE_ID)?.active
+    ? GM_TOOLS_MODULE_ID : MODULE_ID;
+}
+
+async function writeSceneEnvironmentContext(scene, normalized) {
+  const scope = environmentFlagScope(scene);
+  if (scope === GM_TOOLS_MODULE_ID && !globalThis.game?.modules?.get?.(GM_TOOLS_MODULE_ID)?.active && scene.update) {
+    // Foundry rejects setFlag for inactive packages; retain the single migrated context store.
+    return scene.update({ ["flags." + scope + "." + ENVIRONMENT_SCENE_FLAG]: normalized });
+  }
+  return scene.setFlag(scope, ENVIRONMENT_SCENE_FLAG, normalized);
+}
+
 async function setSceneEnvironmentContext(context, scene = currentScene(), {
   user = globalThis.game?.user,
 } = {}) {
@@ -441,7 +467,7 @@ async function setSceneEnvironmentContext(context, scene = currentScene(), {
   const current = getSceneEnvironmentContext(scene);
   if (sameSceneContext(current, normalized)) return normalized;
 
-  await scene.setFlag(MODULE_ID, ENVIRONMENT_SCENE_FLAG, normalized);
+  await writeSceneEnvironmentContext(scene, normalized);
   return normalized;
 }
 
@@ -471,6 +497,8 @@ function isActiveScene(scene) {
 
 function environmentFlagChanged(changes) {
   if (!changes || typeof changes !== "object") return false;
+  const gmKey = "flags." + GM_TOOLS_MODULE_ID + "." + ENVIRONMENT_SCENE_FLAG;
+  if (Object.hasOwn(changes, gmKey) || Object.hasOwn(changes.flags?.[GM_TOOLS_MODULE_ID] ?? {}, ENVIRONMENT_SCENE_FLAG)) return true;
   const directKey = `flags.${MODULE_ID}.${ENVIRONMENT_SCENE_FLAG}`;
   if (Object.prototype.hasOwnProperty.call(changes, directKey)) return true;
 
@@ -505,6 +533,9 @@ async function migrateLegacySceneContexts({
   scenes = globalThis.game?.scenes,
 } = {}) {
   if (!user?.isGM) return 0;
+  const authority = globalThis.game?.users?.activeGM
+    ?? Array.from(globalThis.game?.users ?? []).find(candidate => candidate.active && candidate.isGM);
+  if (authority && authority.id !== user.id) return 0;
   let migrated = 0;
 
   for (const scene of scenes ?? []) {
@@ -512,7 +543,7 @@ async function migrateLegacySceneContexts({
     const raw = rawStoredSceneContext(scene);
     const normalized = normalizeSceneEnvironmentContext(raw);
     if (!needsSceneContextMigration(raw, normalized)) continue;
-    await scene.setFlag(MODULE_ID, ENVIRONMENT_SCENE_FLAG, normalized);
+    await writeSceneEnvironmentContext(scene, normalized);
     migrated += 1;
   }
 

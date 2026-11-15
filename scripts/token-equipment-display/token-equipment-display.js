@@ -4,6 +4,7 @@ import {
   hasEquipmentPathChange,
   isStashed
 } from "../libs/equipment.js";
+import { getCharacterSheetHandSide, setCharacterSheetHandSide } from "../libs/character-sheet-integration.js";
 
 (() => {
   const MODULE_ID = "mk-shadowdark";
@@ -114,7 +115,7 @@ import {
   }
 
   function handSideFlag(item) {
-    const side = String(item?.getFlag?.(MODULE_ID, HAND_SIDE_FLAG) ?? "").toLowerCase();
+    const side = String(getCharacterSheetHandSide(item) ?? "").toLowerCase();
     return ["left", "right"].includes(side) ? side : "";
   }
 
@@ -344,9 +345,9 @@ import {
     ));
 
     try {
-      const updates = [item.setFlag(MODULE_ID, HAND_SIDE_FLAG, nextSide)];
+      const updates = [setCharacterSheetHandSide(item, nextSide)];
       if (other?.item?.isOwner || game.user?.isGM) {
-        updates.push(other.item.setFlag(MODULE_ID, HAND_SIDE_FLAG, currentSide));
+        updates.push(setCharacterSheetHandSide(other.item, currentSide));
       }
       await Promise.all(updates);
       ui.notifications?.info?.(`${item.name} assigned to the ${nextSide} hand.`);
@@ -532,7 +533,10 @@ import {
       "name",
       "sort",
       `flags.${MODULE_ID}.${QUICKDRAW_FLAG}`,
-      `flags.${MODULE_ID}.${HAND_SIDE_FLAG}`
+      `flags.${MODULE_ID}.${HAND_SIDE_FLAG}`,
+      "flags.mk-sd-character-sheet.handSide",
+      "flags.mk-sd-character-sheet.-=handSide",
+      `flags.${MODULE_ID}.-=${HAND_SIDE_FLAG}`
     ].some(path => hasEquipmentPathChange(changes, path));
   }
 

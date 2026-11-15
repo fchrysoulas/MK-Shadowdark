@@ -90,7 +90,6 @@ test("Bastion actors have a dedicated type, sheet, and upgrade controls", () => 
   const template = source("templates/bastion-sheet.hbs");
   const sheet = source("scripts/bastion-sheet/sheet.js");
   const bastionRuntime = source("scripts/bastion-sheet/bastion-sheet.js");
-  const dashboard = source("scripts/character-dashboard/character-dashboard.js");
   const dataModel = source("scripts/bastion-sheet/data-model.js");
   const registration = source("scripts/bastion-sheet/registration.js");
   const css = source("styles/bastion-sheet.css");
@@ -155,7 +154,7 @@ test("Bastion actors have a dedicated type, sheet, and upgrade controls", () => 
   assert.match(sheet, /vaultTransfer/);
   assert.match(sheet, /effectAllowed = "move"/);
   assert.match(bastionRuntime, /dropActorSheetData/);
-  assert.match(dashboard, /transferVaultItemToActor/);
+  assert.match(source("scripts/libs/character-sheet-integration.js"), /transferVaultItemToActor/);
   assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /\.mk-bastion-defense-card\.is-drag-over/);
   assert.match(css, /\.mk-bastion-defense-hp-fill/);

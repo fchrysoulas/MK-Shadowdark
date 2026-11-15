@@ -2,6 +2,12 @@
 
 ## 1.9.36
 
+### Changed
+
+- Moved the GM Screen, linked-table generators, source-table importer/browser, configuration transfer, and Time Passes into the separate MK-SD-GM-Tools module, preserving existing settings and Scene/GM data through migration and optional Group APIs.
+
+- Moved the Character Dashboard, matching Item sheets, themes, and dashboard settings into the separate MK-SD-Character-Sheet module. Existing assignments and sheet selections migrate there; MK-Shadowdark retains optional wounds, equipment, and authority-safe inventory integrations.
+
 ### Fixed
 
 - Fixed Sundering offers being blocked by unavailable equipment Property names; the timed prompt now opens above other dialogs.

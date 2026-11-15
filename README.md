@@ -21,9 +21,8 @@ For manual installation, download the [latest module ZIP](https://github.com/fch
 ## Getting started
 
 - **Settings:** open **Configure Settings → Module Settings → MK-Shadowdark** to configure individual features.
-- **Character Dashboard:** select **MK-Shadowdark: Character Dashboard** in the character's **Sheet Configuration**.
 - **Group, Boat, or Bastion:** create an Actor and choose the corresponding type.
-- **GM Screen:** GMs open it with the **shield** button in **Token Scene Controls**; its gear button opens generator and encounter settings.
+- **GM Screen (MK-SD-GM-Tools):** GMs open it with the **shield** button in **Token Scene Controls**; its gear button opens generator and encounter settings.
 - **Isometric board:** the GM uses the **chessboard** button to toggle the Scene overlay and the **sliders** button to open its settings.
 - **In-app help:** use the sheets' **i** buttons for controls, assignment rules, and activity details.
 
@@ -31,10 +30,10 @@ For manual installation, download the [latest module ZIP](https://github.com/fch
 
 ### Character sheets and downtime
 
+The Character Dashboard and its matching Item sheets are provided by the separate **MK-SD-Character-Sheet** module. Enable it alongside MK-Shadowdark to retain Detailed Wounds, Quickdraw, and shared-inventory integration. Select **MK-SD-Character-Sheet: Character Dashboard** in a character's Sheet Configuration. Existing dashboard settings, equipment/Quick Slot assignments, and sheet selections migrate when an active GM loads the new module.
+
 | Feature | Summary |
 | --- | --- |
-| Character Dashboard | Alternative player sheet with equipment slots, Quick Slots, spells, injuries, and Midnight Cyan or Ashen OSR themes. |
-| Dashboard Item Sheet | Matching item sheets that retain Shadowdark's native editing controls. |
 | Character Sheet Tweaks | Native sheet enhancements, clearer weapon properties, and configurable styling. |
 | Summary Bar | Compact HP, Luck, ability, rest, and inventory controls, with a sheet-collapse option. |
 | Downtime Points (DTP) | The hourglass button ("Downtime activities" on hover) opens Spiritualism, Skulduggery, Martial Training, Magical Research, and Learning Skills activities through native check dialogs; tracks downtime balances. |
@@ -98,7 +97,9 @@ Traveling, Camping, marching order, and watches are managed in the Group Sheet. 
 
 Boat Cargo and Bastion Vault moves and discards require an active GM, who processes requests in order and rechecks ownership, item quantities, and storage capacity.
 
-### GM tools and generators
+### GM tools and generators (MK-SD-GM-Tools)
+
+The tools in this section are provided by the separate **MK-SD-GM-Tools** module. Enable it to use the GM Screen, generators, source-table tools, and Time Passes. MK-Shadowdark supplies optional Group status and legacy encounter services; existing Scene assignments, GM pins, and tool settings migrate in the new module.
 
 | Feature | Summary |
 | --- | --- |

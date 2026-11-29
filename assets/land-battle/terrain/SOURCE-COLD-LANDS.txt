@@ -1,0 +1,37 @@
+Hex Cold Lands: Painted 2D Terrain
+
+2D art assets by David Baumgart
+
+email: dgbaumgart@gmail.com
+bluesky: @dgbaumgart.bsky.social
+webpage: dgbaumgart.com
+
+Last Update: v1.1 in March 2021
+
+Description:
+This is a set of lovingly hand-painted 2D terrain hex tiles of cold and snow-covered land suitable for an overworld, a strategy game, or boardgame-like visuals.
+- 13 tile types x 4 variations + 20 additional location tiles = 72 tiles total
+- painted at 256x384 pixels so that trees, hills, and mountains can overlap the tiles behind
+- includes 40 non-tile terrain decor sprites that can be overlaid anywhere
+
+Terrain types included:
+- snow-covered mountains (+ 4 variants with caves)
+- snowfields
+- forest (pine, snow transition, snow-covered + clearing for each type)
+- rocky hills (bare, snow transition, snow-covered + cave for each type)
+- cold plains (bare, snow transition, snow-covered + pond for each type)
+- ocean with icebergs
+- cold dirt
+- also some ruins, a giant skeleton, an ice palace, and logging camps
+
+Usage:
+These hexagonal terrain tiles are intended to be drawn so that tiles in rows lower on the screen are drawn overtop of tiles in rows higher on the screen. This will ensure that trees, hills, and mountains will appear to stand out and over the tiles 'behind' them.
+
+Changelog:
+1.0: 2016 07 01
+	- First Release
+1.1: 2021 03 12
+	- Cleaned up stray pixels
+	- Improved all hex tile art
+	- Added 9 new hexes
+	- Added 40 new decor sprites

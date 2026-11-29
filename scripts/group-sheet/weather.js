@@ -147,7 +147,7 @@ async function showWeatherDice(weather) {
 
 function weatherChatRow(label, result) {
   const formula = String(result.formula ?? "RollTable");
-  const total = Number.isFinite(Number(result.total)) ? Number(result.total) : "—";
+  const total = Number.isFinite(Number(result.total)) ? Number(result.total) : "-";
   return `
     <div class="mk-weather-roll-row">
       <strong>${escapeHtml(label)}</strong>

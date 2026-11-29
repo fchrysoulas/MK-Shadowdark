@@ -67,14 +67,15 @@ import {
 } from "./travel-prompt.js";
 import { getRestMode, reportRest, restActor } from "../libs/resting.js";
 import { isGroupInventoryTransferData, queueGroupInventoryMutation } from "../libs/group-inventory-transfer.js";
-import { getGroupItemSelection } from "../libs/group-inventory-items.js";
+import { getGroupItemQuantity, getGroupItemSelection } from "../libs/group-inventory-items.js";
+import { depositGroupItem } from "../libs/stored-inventory-service.js";
 import { confirmGmDialog } from "../libs/dialog-v2.js";
 import { clampNumber, escapeHtml, getDialogFieldValue, numberOrZero } from "./utils.js";
 import { getPrimaryActiveGm } from "./users.js";
 import { getSettingValue } from "./group-settings.js";
 import { BASTION_ACTOR_TYPE } from "../bastion-sheet/constants.js";
-import { BOAT_ACTOR_TYPE } from "../boat-sheet/constants.js";
-import { getBoatCrew } from "../boat-sheet/crew.js";
+import { BOAT_ACTOR_TYPE, BOAT_PASSENGER_CAPACITY, boatLabel } from "../boat-sheet/constants.js";
+import { getBoatCrew, getBoardingPassengers, draggedPartyMember, countCrew, crewMinimum, boatSpeed } from "../boat-sheet/crew.js";
 import { buildGearInventoryData } from "../libs/inventory-slots.js";
 import { getSheetTheme, bindSheetThemeToggle } from "../libs/sheet-themes.js";
 import { isVaultTransferData, transferVaultItemToActor } from "../libs/bastion-vault-transfer.js";
@@ -84,7 +85,7 @@ const GROUP_ACTOR_LINKS = Object.freeze({
   boats: { type: ["NPC", BOAT_ACTOR_TYPE], label: "boat", dropLabel: "a Boat actor or an NPC actor representing a boat" },
   bastions: { type: BASTION_ACTOR_TYPE, label: "Bastion", dropLabel: "a Bastion actor" },
 });
-const BOAT_ASSIGNMENT_KINDS = ["crew", "warbands"];
+const BOAT_ASSIGNMENT_KINDS = ["crew", "warbands", "passengers"];
 const GROUP_HELP_SECTIONS = new Set([
   "party", "summary", "traveling", "camping", "inventory", "shared-items", "treasure",
   "hirelings", "warbands", "mounts", "boats", "bastions", "active-torches",
@@ -473,8 +474,8 @@ class MKGroupSheet extends ActorSheetBase {
       }
       return {
         ...warband,
-        levelLabel: Number.isInteger(level) && level >= 0 ? level : "—",
-        acLabel: ac === undefined || ac === null || String(ac).trim() === "" ? "—" : ac,
+        levelLabel: Number.isInteger(level) && level >= 0 ? level : "-",
+        acLabel: ac === undefined || ac === null || String(ac).trim() === "" ? "-" : ac,
         hp: {
           known: hasHp,
           value: hasHp ? value : 0,
@@ -659,6 +660,17 @@ class MKGroupSheet extends ActorSheetBase {
     });
 
     this._activateInventoryContextMenu(html);
+    if (!this.isEditable && this.actor.testUserPermission?.(game.user, "OBSERVER")) {
+      const panel = html[0]?.querySelector(".mk-shared-items-panel");
+      panel?.addEventListener("dragover", event => event.preventDefault());
+      panel?.addEventListener("drop", async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const data = TextEditorImplementation.getDragEventData(event);
+        if (data?.type === "Item" && !isGroupInventoryTransferData(data) && !isVaultTransferData(data))
+          await this._addItemToGroup(await resolveItemFromDropData(data));
+      });
+    }
 
     html.find("[data-action='change-group-coin']").on("change", event => {
       this._onChangeGroupCoin(event);
@@ -829,7 +841,9 @@ class MKGroupSheet extends ActorSheetBase {
       return false;
     }
 
-    const data = TextEditorImplementation.getDragEventData(event);
+    const boatAssignmentTarget = event.target?.closest?.("[data-boat-assignment-kind]");
+    const member = boatAssignmentTarget && draggedPartyMember(event);
+    const data = member || TextEditorImplementation.getDragEventData(event);
     if (!data) return false;
     if (isGroupInventoryTransferData(data)) return false;
 
@@ -837,8 +851,6 @@ class MKGroupSheet extends ActorSheetBase {
     const travelCard = event.target.closest?.("[data-travel-activity-key]");
     const mountDropTarget = event.target?.closest?.("[data-mount-dropzone='true']");
     const groupActorTarget = event.target?.closest?.("[data-group-actor-kind]");
-    const boatAssignmentTarget = event.target?.closest?.("[data-boat-assignment-kind]");
-
     if (boatAssignmentTarget) {
       const boatUuid = boatAssignmentTarget.closest("[data-group-actor-uuid]")?.dataset.groupActorUuid;
       const actor = data.type === "Item" ? null : await this._resolveDroppedActor(data);
@@ -1102,20 +1114,25 @@ class MKGroupSheet extends ActorSheetBase {
     for (const uuid of groupData[kind]) {
       const card = await this._buildLinkedActorCard(uuid, definition.type, definition.label);
       if (kind === "boats") {
+        card.passengerCapacity = BOAT_PASSENGER_CAPACITY;
         const linkedBoat = card.available ? await this._resolveLinkedActor(uuid, definition.type) : null;
         if (linkedBoat?.type === BOAT_ACTOR_TYPE) {
           const crew = getBoatCrew(linkedBoat);
           card.isBoatActor = true;
           card.vesselType = String(linkedBoat.system?.vesselType ?? "").trim();
           card.captainName = "";
-          card.crewSlotsUsed = crew.length;
+          card.crewSlotsUsed = countCrew(crew);
           card.crewSlotCapacity = Number(linkedBoat.system?.crewCapacity ?? 0);
+          card.passengerCount = getBoatCrew(linkedBoat, "passengers").length;
+          card.minimumCrew = crewMinimum(card.crewSlotCapacity);
+          card.shortCrew = card.crewSlotsUsed < card.minimumCrew;
+          card.effectiveSpeed = boatSpeed(linkedBoat.system?.speed, card.shortCrew);
           card.hull = linkedBoat.system?.attributes?.hp ?? {};
           card.ac = linkedBoat.system?.attributes?.ac?.value ?? 0;
           card.cargo = buildGearInventoryData(linkedBoat.items, linkedBoat.system?.cargoCapacity);
           card.assignmentSections = [{ kind: "crew", label: "Crew", hasEntries: crew.length > 0,
             entries: await Promise.all(crew.map(async entry => ({
-              ...await this._buildLinkedActorCard(entry.actorUuid, ["Player", "NPC"], "crew member"), quantity: 1,
+              ...await this._buildLinkedActorCard(entry.actorUuid, ["Player", "NPC"], "crew member"), quantity: entry.quantity ?? 1,
             }))),
           }];
           entries.push(card);
@@ -1125,17 +1142,18 @@ class MKGroupSheet extends ActorSheetBase {
         card.captainName = assignment.captainName;
         card.assignmentSections = [];
         for (const assignmentKind of BOAT_ASSIGNMENT_KINDS) {
+          const passenger = assignmentKind === "passengers";
           const assigned = [];
           for (const entry of assignment[assignmentKind]) {
             assigned.push({
-              ...await this._buildLinkedActorCard(entry.actorUuid, "NPC", assignmentKind === "crew" ? "crew member" : "warband"),
+              ...await this._buildLinkedActorCard(entry.actorUuid, passenger ? ["Player", "NPC"] : "NPC", passenger ? "passenger" : assignmentKind === "crew" ? "crew member" : "warband"),
               quantity: entry.quantity,
             });
           }
           card.assignmentSections.push({
             kind: assignmentKind,
-            label: assignmentKind === "crew" ? "Crew" : "Warbands",
-            slotRule: assignmentKind === "crew" ? "1 crew slot each" : "20 crew slots each",
+            passenger, label: passenger ? boatLabel("passengerLabel") : assignmentKind === "crew" ? "Crew" : "Warbands",
+            slotRule: passenger ? `${assigned.length}/${BOAT_PASSENGER_CAPACITY}` : assignmentKind === "crew" ? "1 crew slot each" : "20 crew slots each",
             entries: assigned,
             hasEntries: assigned.length > 0,
           });
@@ -1143,6 +1161,9 @@ class MKGroupSheet extends ActorSheetBase {
         const boat = card.available ? await this._resolveLinkedActor(uuid, "NPC") : null;
         card.crewSlotsUsed = getBoatCrewSlots(assignment);
         card.crewSlotCapacity = this._getBoatCrewCapacity(boat);
+        card.minimumCrew = crewMinimum(card.crewSlotCapacity);
+        card.shortCrew = card.available && card.crewSlotsUsed < card.minimumCrew;
+        card.effectiveSpeed = boatSpeed(boat?.system?.move, card.shortCrew);
         card.crewSlotsRemaining = Math.max(0, card.crewSlotCapacity - card.crewSlotsUsed);
         card.crewSlotsOver = Math.max(0, card.crewSlotsUsed - card.crewSlotCapacity);
         card.overCapacity = card.available && card.crewSlotsOver > 0;
@@ -1205,6 +1226,21 @@ class MKGroupSheet extends ActorSheetBase {
     const groupData = getGroupData(this.actor);
     const boat = groupData.boatAssignments.find(entry => entry.actorUuid === boatUuid);
     if (!boat) return false;
+    if (kind === "passengers") {
+      if (!actor?.uuid || !["Player", "NPC"].includes(actor.type) || actor.uuid === boatUuid) return false;
+      const people = await getBoardingPassengers(actor);
+      const aboard = new Set(BOAT_ASSIGNMENT_KINDS.flatMap(key => boat[key].map(entry => entry.actorUuid)));
+      const additions = people.filter(person => !aboard.has(person.uuid));
+      if (!additions.length) return false;
+      if (boat.passengers.length + additions.length > BOAT_PASSENGER_CAPACITY) {
+        ui.notifications.warn(boatLabel("passengerLimit"));
+        return false;
+      }
+      boat.passengers.push(...additions.map(person => ({ actorUuid: person.uuid, quantity: 1 })));
+      await this._saveGroupData(groupData);
+      this.render(false);
+      return true;
+    }
     if (!actor?.uuid || actor.type !== "NPC" || actor.uuid === boatUuid || actor.id === this.actor.id) {
       ui.notifications.warn("Drop an NPC actor into this boat's Crew or Warbands section.");
       return false;
@@ -1215,6 +1251,7 @@ class MKGroupSheet extends ActorSheetBase {
     }
     const previousSlots = getBoatCrewSlots(boat);
     boat[kind].push({ actorUuid: actor.uuid, quantity: 1 });
+    boat.passengers = boat.passengers.filter(entry => entry.actorUuid !== actor.uuid);
     if (!await this._hasBoatCrewCapacity(boat, previousSlots)) return false;
     await this._saveGroupData(groupData);
     this.render(false);
@@ -1225,12 +1262,12 @@ class MKGroupSheet extends ActorSheetBase {
     event.preventDefault();
     if (!this._canManageGroupActorLinks()) return false;
     const groupData = getGroupData(this.actor);
-    const { boat, assignment } = this._getBoatAssignmentContext(event.currentTarget, groupData);
+    const { boat, kind, assignment } = this._getBoatAssignmentContext(event.currentTarget, groupData);
     if (!boat) return false;
     const field = event.currentTarget.dataset.boatField;
     if (field === "captainName") {
       boat.captainName = String(event.currentTarget.value ?? "").trim();
-    } else if (field === "quantity" && assignment) {
+    } else if (field === "quantity" && assignment && kind !== "passengers") {
       const quantity = Number(event.currentTarget.value);
       if (!Number.isFinite(quantity) || quantity < 1 || !Number.isInteger(quantity)) {
         this.render(false);
@@ -1247,9 +1284,9 @@ class MKGroupSheet extends ActorSheetBase {
 
   async _onOpenBoatAssignment(event) {
     event.preventDefault();
-    const { assignment } = this._getBoatAssignmentContext(event.currentTarget, getGroupData(this.actor));
+    const { assignment, kind } = this._getBoatAssignmentContext(event.currentTarget, getGroupData(this.actor));
     if (!assignment) return;
-    const actor = await this._resolveLinkedActor(assignment.actorUuid, "NPC");
+    const actor = await this._resolveLinkedActor(assignment.actorUuid, kind === "passengers" ? ["Player", "NPC"] : "NPC");
     actor?.sheet?.render(true);
   }
 
@@ -1705,7 +1742,29 @@ class MKGroupSheet extends ActorSheetBase {
   }
 
   async _addItemToGroup(item) {
-    if (item.parent?.uuid === this.actor.uuid) return;
+    if (!item || item.parent?.uuid === this.actor.uuid) return;
+    const source = item.parent;
+    if (source?.documentName === "Actor" && !source.pack && !source.inCompendium) {
+      if (!game.user.isGM && (source.type !== "Player" || !source.testUserPermission?.(game.user, "OWNER")
+        || !this.actor.testUserPermission?.(game.user, "OBSERVER"))) return;
+      const sourceQuantity = getGroupItemQuantity(item);
+      let quantity = sourceQuantity;
+      if (sourceQuantity > 1) {
+        const title = game.i18n.format("MK_SHADOWDARK.groupSheet.inventory.deposit", { name: item.name });
+        quantity = await foundry.applications.api.DialogV2.prompt({
+          window: { title }, rejectClose: false,
+          content: `<label>${game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.depositQuantity")} <input type="number" name="quantity" min="1" max="${sourceQuantity}" value="${sourceQuantity}" step="1" required></label>`,
+          ok: { callback: (_event, button) => button.form.elements.quantity.valueAsNumber }
+        });
+      }
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > sourceQuantity) return;
+      try {
+        if (!await depositGroupItem(this.actor, item, quantity, sourceQuantity))
+          ui.notifications.warn(game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.changed"));
+      } catch (error) { ui.notifications.error(error.message); }
+      return;
+    }
+    if (!this.isEditable) return;
 
     const itemData = item.toObject();
     delete itemData._id;

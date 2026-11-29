@@ -14,7 +14,6 @@ const RECOVERY_KIND = Object.freeze({
 
 const CATASTROPHIC_OUTCOME_KEYS = new Set([
   "instantDeath",
-  "heart",
   "lostHand",
   "lostArm",
   "lostFoot",

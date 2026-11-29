@@ -1,6 +1,6 @@
 import { getGameUserById, getPrimaryActiveGm, isPrimaryActiveGm } from "../group-sheet/users.js";
 import { BASTION_ACTOR_TYPE, BASTION_VAULT_CAPACITY } from "../bastion-sheet/constants.js";
-import { BOAT_ACTOR_TYPE } from "../boat-sheet/constants.js";
+import { BOAT_ACTOR_TYPE, isBoatAbility } from "../boat-sheet/constants.js";
 import { getGroupItemQuantity, getGroupItemSelection } from "./group-inventory-items.js";
 import { buildGearInventoryData, buildInventoryData, calculateItemSlots, getInventoryItemSlots } from "./inventory-slots.js";
 import { moveStoredInventoryItem, queueStoredInventoryMutation } from "./stored-inventory-queue.js";
@@ -21,10 +21,19 @@ function owns(actor, user) {
 function selectedQuantity(item, request) {
   const current = getGroupItemQuantity(item);
   if (request.sourceQuantity !== current) return null;
+  if (request.action === "deposit" || request.action === "unload") {
+    const quantity = request.quantity;
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > current) return null;
+    return { quantity, sourceQuantity: current, remaining: current - quantity };
+  }
   if (request.wholeStack === true && request.quantity === current) {
     return getGroupItemSelection(item, {}, { allowWholeStack: true });
   }
   return getGroupItemSelection(item, request);
+}
+
+function canUnloadBoatCargoTo(target, user) {
+  return owns(target, user) && (isGroup(target) ? user.isGM : ["Player", "NPC"].includes(target.type));
 }
 
 function canReceive(target, item, selection) {
@@ -51,8 +60,10 @@ async function executeRequest(request, user, expiresAt = Infinity) {
   if (!item?.type || typeof item.toObject !== "function") return null;
   const source = item.parent?.documentName === "Actor" ? item.parent : null;
   if (source && (!owns(source, user) || source.items?.get?.(item.id) !== item)) return null;
+  const deposit = request.action === "deposit";
   const selection = selectedQuantity(item, request);
   if (!selection) return null;
+  if (deposit && !source) return null;
   if (request.action === "discard") {
     if (!isStorage(source) || (isGroup(source) && !user.isGM)) return null;
     if (!isPrimaryActiveGm() || Date.now() >= expiresAt) return null;
@@ -60,15 +71,19 @@ async function executeRequest(request, user, expiresAt = Infinity) {
     else await source.deleteEmbeddedDocuments("Item", [item.id]);
     return true;
   }
-  if (request.action !== "move") return null;
+  const unload = request.action === "unload";
+  if (unload && (source?.type !== BOAT_ACTOR_TYPE || isBoatAbility(item))) return null;
+  if (!deposit && !unload && request.action !== "move") return null;
   const target = await globalThis.fromUuid?.(request.targetActorUuid);
-  if (target?.documentName !== "Actor" || !owns(target, user)
-    || source?.uuid === target.uuid || (!isStorage(source) && !isStorage(target))) return null;
-  if (isGroup(target) && !user.isGM) return null;
+  if (target?.documentName !== "Actor" || target.pack || target.inCompendium || source?.uuid === target.uuid) return null;
+  const mayReceive = () => unload ? canUnloadBoatCargoTo(target, user) : deposit
+    ? isGroup(target) && (user.isGM || (source.type === "Player" && !isStorage(source) && target.testUserPermission?.(user, "OBSERVER")))
+    : owns(target, user) && (!isGroup(target) || user.isGM) && (isStorage(source) || isStorage(target));
+  if (!mayReceive()) return null;
   if (!source && item.testUserPermission?.(user, "OBSERVER") === false) return null;
   if (!canReceive(target, item, selection) || !isPrimaryActiveGm() || Date.now() >= expiresAt) return null;
   return moveStoredInventoryItem(target, item, selection, {
-    canCommit: () => isPrimaryActiveGm() && owns(target, user) && owns(source, user),
+    canCommit: () => isPrimaryActiveGm() && mayReceive() && owns(source, user),
   });
 }
 
@@ -155,9 +170,17 @@ function discardStoredInventoryItem(item, selection, { wholeStack = false } = {}
     quantity: selection.quantity, sourceQuantity: selection.sourceQuantity, wholeStack });
 }
 
+function depositGroupItem(target, item, quantity, sourceQuantity) {
+  return dispatch({ action: "deposit", sourceItemUuid: item.uuid, targetActorUuid: target.uuid, quantity, sourceQuantity });
+}
+
+function unloadBoatCargo(target, item, quantity, sourceQuantity) {
+  return dispatch({ action: "unload", sourceItemUuid: item.uuid, targetActorUuid: target.uuid, quantity, sourceQuantity });
+}
+
 globalThis.Hooks?.on?.("createChatMessage", message => {
   void handleStoredInventoryRequest(message).catch(error => console.error(`${MODULE_ID} | Stored inventory request failed`, error));
 });
 globalThis.Hooks?.on?.("updateChatMessage", receiveStoredInventoryResult);
 
-export { transferStoredInventoryItem, discardStoredInventoryItem, handleStoredInventoryRequest, receiveStoredInventoryResult };
+export { canUnloadBoatCargoTo, unloadBoatCargo, depositGroupItem, transferStoredInventoryItem, discardStoredInventoryItem, handleStoredInventoryRequest, receiveStoredInventoryResult };

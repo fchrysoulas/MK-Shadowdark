@@ -544,7 +544,7 @@
             <div class="mk-warband-stats">
               <span>Level <strong>{{levelLabel}}</strong></span>
               <span>AC <strong>{{acLabel}}</strong></span>
-              <span>HP <strong>{{#if hp.known}}{{hp.value}} / {{hp.max}}{{else}}—{{/if}}</strong></span>
+              <span>HP <strong>{{#if hp.known}}{{hp.value}} / {{hp.max}}{{else}}-{{/if}}</strong></span>
             </div>
             {{#if hp.known}}<div class="mk-warband-hp-track" aria-label="HP {{hp.value}} of {{hp.max}}"><span style="width: {{hp.percent}}%;"></span></div>{{/if}}
             <div class="mk-warband-deployments">
@@ -635,11 +635,14 @@
                 <span>{{localize "MK_SHADOWDARK.boat.ac"}} <strong>{{ac}}</strong></span>
                 <span>{{localize "MK_SHADOWDARK.boat.hull"}} <strong>{{hull.value}}/{{hull.max}}</strong></span>
                 <span>{{localize "MK_SHADOWDARK.boat.crew"}} <strong>{{crewSlotsUsed}}/{{crewSlotCapacity}}</strong></span>
+                <span>{{localize "MK_SHADOWDARK.boat.passengerLabel"}} <strong>{{passengerCount}}/{{passengerCapacity}}</strong></span>
+                {{#if effectiveSpeed}}<span>{{localize "MK_SHADOWDARK.boat.headerSpeed"}} <strong>{{effectiveSpeed}}</strong></span>{{/if}}
                 <span title="{{localize 'MK_SHADOWDARK.boat.cargoCapacity'}}">{{localize "MK_SHADOWDARK.boat.cargo"}} <strong>{{cargo.used}}/{{cargo.capacity}}</strong></span>
               </div>
               {{/if}}
               {{#if ../mk.canEditGroup}}<button type="button" class="mk-companion-remove" data-action="remove-group-actor" title="Remove {{name}} from group" aria-label="Remove {{name}} from group"><i class="fas fa-trash"></i></button>{{/if}}
             </header>
+            {{#if shortCrew}}<p class="mk-boat-warning">{{localize "MK_SHADOWDARK.boat.minimumCrew" count=minimumCrew}} {{localize "MK_SHADOWDARK.boat.shortCrew"}}</p>{{/if}}
             {{#unless isBoatActor}}
               <div class="mk-boat-details">
               <label class="mk-boat-captain">
@@ -650,6 +653,7 @@
                 <span>Crew slots used</span>
                 {{#if available}}
                 <strong>{{crewSlotsUsed}} / {{crewSlotCapacity}}</strong>
+                {{#if effectiveSpeed}}<small>{{localize "MK_SHADOWDARK.boat.headerSpeed"}} {{effectiveSpeed}}</small>{{/if}}
                 <small>{{#if overCapacity}}{{crewSlotsOver}} over capacity{{else}}{{crewSlotsRemaining}} free{{/if}} · Capacity equals maximum ship HP</small>
                 {{else}}
                 <strong>{{crewSlotsUsed}}</strong>
@@ -668,10 +672,10 @@
                     <button type="button" class="mk-boat-assignment-open" data-action="open-boat-assignment" data-actor-available="{{available}}" {{#unless available}}disabled{{/unless}}>
                       <img src="{{img}}" alt="{{name}}"><strong>{{name}}</strong>
                     </button>
-                    <label class="mk-boat-assignment-quantity">
+                    {{#unless ../passenger}}<label class="mk-boat-assignment-quantity">
                       <span>Qty</span>
                       <input type="number" value="{{quantity}}" min="1" step="1" data-action="change-boat" data-boat-field="quantity" {{#unless ../../../mk.canEditGroup}}disabled{{/unless}}>
-                    </label>
+                    </label>{{/unless}}
                     {{#if ../../../mk.canEditGroup}}<button type="button" class="mk-boat-assignment-remove" data-action="remove-boat-assignment" title="Unassign {{name}}" aria-label="Unassign {{name}}"><i class="fas fa-xmark"></i></button>{{/if}}
                   </div>
                   {{/each}}

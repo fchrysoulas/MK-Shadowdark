@@ -1,9 +1,15 @@
-import { BOAT_ACTOR_TYPE } from "./constants.js";
+import { BOAT_ACTOR_TYPE, BOAT_PASSENGER_CAPACITY, isBoatAbility } from "./constants.js";
+import { boatSpeed, countCrew, crewMinimum, getBoatCrew } from "./crew.js";
 
 class BoatDataModel extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     const fields = foundry.data.fields;
     const count = () => new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 });
+    const roster = (crew = false) => new fields.ArrayField(new fields.SchemaField({
+      ...(crew ? { quantity: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 1, min: 1 }) } : {}),
+      actorUuid: new fields.StringField({ required: true, blank: false }),
+      name: new fields.StringField({ initial: "" }), role: new fields.StringField({ initial: "" }),
+    }));
     return {
       attributes: new fields.SchemaField({
         ac: new fields.SchemaField({ value: new fields.NumberField({ integer: true, initial: 10, min: 0 }) }),
@@ -11,13 +17,30 @@ class BoatDataModel extends foundry.abstract.TypeDataModel {
       }),
       vesselType: new fields.StringField({ initial: "" }),
       speed: new fields.StringField({ initial: "" }),
-      crewCapacity: count(), passengerCapacity: count(), cargoCapacity: count(),
-      crew: new fields.ArrayField(new fields.SchemaField({
-        actorUuid: new fields.StringField({ required: true, blank: false }),
-        name: new fields.StringField({ initial: "" }), role: new fields.StringField({ initial: "" }),
-      })),
+      cost: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
+      crewCapacity: count(), cargoCapacity: count(),
+      crew: roster(true), passengers: roster(),
       notes: new fields.HTMLField(),
     };
+  }
+
+  get passengerCapacity() { return BOAT_PASSENGER_CAPACITY; }
+
+  get effectiveSpeed() {
+    return boatSpeed(this.speed, countCrew(getBoatCrew(this.parent)) < crewMinimum(this.crewCapacity));
+  }
+
+  // Reuse Shadowdark's NPC attack pipeline without making boats NPCs or replacing system APIs.
+  get rollConfigGenerators() {
+    const npc = globalThis.CONFIG?.Actor?.dataModels?.NPC?.prototype;
+    return { attack: npc?._generateAttackConfig?.bind(this) };
+  }
+
+  async rollAttack(itemId, config = {}) {
+    const item = this.parent?.items?.get?.(itemId);
+    if (!isBoatAbility(item) || item.type === "NPC Feature") return false;
+    const npc = globalThis.CONFIG?.Actor?.dataModels?.NPC?.prototype;
+    return npc?.rollAttack?.call(this, itemId, config);
   }
 }
 

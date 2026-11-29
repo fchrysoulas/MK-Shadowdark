@@ -1,7 +1,8 @@
 import { normalizeWoundHistory } from "./history-core.js";
 
 const CURRENT_WOUND_DATA_VERSION = 3;
-const WOUND_MIGRATION_VERSION = 2;
+// Refresh saved penalties and retire the removed body results.
+const WOUND_MIGRATION_VERSION = 5;
 
 const STATUS_RANKS = Object.freeze({
   ok: 1,
@@ -11,12 +12,12 @@ const STATUS_RANKS = Object.freeze({
 });
 
 const WOUND_LOCATION_RULES = Object.freeze([
-  { key: "head", label: "Head", rolls: Object.freeze([1]), table: "head" },
-  { key: "rightArm", label: "Right Arm", rolls: Object.freeze([2, 3]), table: "arms" },
-  { key: "leftArm", label: "Left Arm", rolls: Object.freeze([4, 5]), table: "arms" },
-  { key: "body", label: "Body", rolls: Object.freeze([6, 7, 8]), table: "body" },
-  { key: "rightLeg", label: "Right Leg", rolls: Object.freeze([9]), table: "legs" },
-  { key: "leftLeg", label: "Left Leg", rolls: Object.freeze([10]), table: "legs" }
+  { key: "head", label: "Head", table: "head" },
+  { key: "rightArm", label: "Right Arm", table: "arms" },
+  { key: "leftArm", label: "Left Arm", table: "arms" },
+  { key: "body", label: "Body", table: "body" },
+  { key: "rightLeg", label: "Right Leg", table: "legs" },
+  { key: "leftLeg", label: "Left Leg", table: "legs" }
 ]);
 
 const LOCATION_KEYS = Object.freeze(WOUND_LOCATION_RULES.map(location => location.key));
@@ -48,7 +49,7 @@ const WOUND_TABLES = Object.freeze({
       min: 1,
       max: 2,
       key: "scar",
-      label: "Scar",
+      label: "Just a Scar",
       status: "ok",
       consequence: "A scar only."
     }),
@@ -73,6 +74,15 @@ const WOUND_TABLES = Object.freeze({
       durationUnit: "days"
     }),
     Object.freeze({
+      min: 11,
+      max: 11,
+      key: "earDamage",
+      label: "Ear Damage",
+      status: "critical",
+      consequence: "DISADV on hearing-based WIS checks permanently.",
+      permanent: true
+    }),
+    Object.freeze({
       min: 8,
       max: 8,
       key: "lostTeeth",
@@ -95,7 +105,7 @@ const WOUND_TABLES = Object.freeze({
       min: 10,
       max: 10,
       key: "instantDeath",
-      label: "Head",
+      label: "Instant Death",
       status: "destroyed",
       consequence: "Instant death.",
       fatal: true
@@ -106,13 +116,13 @@ const WOUND_TABLES = Object.freeze({
       min: 1,
       max: 2,
       key: "scar",
-      label: "Scar",
+      label: "Just a Scar",
       status: "ok",
       consequence: "A scar only."
     }),
     Object.freeze({
       min: 3,
-      max: 6,
+      max: 8,
       key: "cripplingPain",
       label: "Crippling Pain",
       status: "wounded",
@@ -120,32 +130,14 @@ const WOUND_TABLES = Object.freeze({
       changes: Object.freeze([["con", -1]])
     }),
     Object.freeze({
-      min: 7,
-      max: 8,
-      key: "brokenRibs",
-      label: "Broken Ribs",
-      status: "wounded",
-      consequence: "-1 CON.",
-      changes: Object.freeze([["con", -1]])
-    }),
-    Object.freeze({
       min: 9,
-      max: 9,
+      max: 10,
       key: "internalOrganBleeding",
       label: "Internal Organ Bleeding",
       status: "critical",
-      consequence: "-2 CON.",
-      changes: Object.freeze([["con", -2]]),
+      consequence: "Bleeding; -1 CON.",
+      changes: Object.freeze([["con", -1]]),
       bleeding: true
-    }),
-    Object.freeze({
-      min: 10,
-      max: 10,
-      key: "heart",
-      label: "Heart",
-      status: "destroyed",
-      consequence: "DC 12 CON or die.",
-      save: Object.freeze({ ability: "con", dc: 12 })
     })
   ]),
   arms: Object.freeze([
@@ -153,7 +145,7 @@ const WOUND_TABLES = Object.freeze({
       min: 1,
       max: 2,
       key: "scar",
-      label: "Scar",
+      label: "Just a Scar",
       status: "ok",
       consequence: "A scar only."
     }),
@@ -175,6 +167,16 @@ const WOUND_TABLES = Object.freeze({
       consequence: "2d6 days of rest.",
       durationFormula: "2d6",
       durationUnit: "days"
+    }),
+    Object.freeze({
+      min: 11,
+      max: 11,
+      key: "lostFingers",
+      label: "Lost Fingers",
+      status: "critical",
+      consequence: "-1 DEX permanently.",
+      changes: Object.freeze([["dex", -1]]),
+      permanent: true
     }),
     Object.freeze({
       min: 9,
@@ -201,7 +203,7 @@ const WOUND_TABLES = Object.freeze({
       min: 1,
       max: 2,
       key: "scar",
-      label: "Scar",
+      label: "Just a Scar",
       status: "ok",
       consequence: "A scar only."
     }),
@@ -247,6 +249,42 @@ const WOUND_TABLES = Object.freeze({
   ])
 });
 
+// New outcomes use unused codes rather than renumbering saved injuries.
+// The table order, not the numeric code, determines worsening and improvement.
+const MAX_WOUND_SEVERITY = 11;
+const WOUND_ROLL_TABLE = Object.freeze([
+  [1, 40, null, 1],
+  [41, 46, "head", 3],
+  [47, 52, "rightArm", 3],
+  [53, 58, "leftArm", 3],
+  [59, 64, "body", 3],
+  [65, 70, "rightLeg", 3],
+  [71, 76, "leftLeg", 3],
+  [77, 77, "head", 7],
+  [78, 78, "rightArm", 7],
+  [79, 79, "leftArm", 7],
+  [80, 81, "rightLeg", 7],
+  [82, 83, "leftLeg", 7],
+  [84, 84, "body", 9],
+  [85, 86, "rightArm", 11],
+  [87, 88, "leftArm", 11],
+  [89, 89, "head", 11],
+  [90, 90, "head", 8],
+  [91, 91, "head", 9],
+  [92, 92, "rightArm", 9],
+  [93, 93, "leftArm", 9],
+  [94, 94, "rightLeg", 9],
+  [95, 95, "leftLeg", 9],
+  [96, 96, "rightArm", 10],
+  [97, 97, "leftArm", 10],
+  [98, 98, "rightLeg", 10],
+  [99, 99, "leftLeg", 10],
+  [100, 100, "head", 10]
+].map(([min, max, location, severityRoll]) => Object.freeze({
+  min, max, location, severityRoll,
+  outcome: location ? getWoundOutcome(location, severityRoll) : WOUND_TABLES.head[0]
+})));
+
 const LEGACY_TO_CURRENT = Object.freeze({
   head: Object.freeze(["head"]),
   rightArm: Object.freeze(["rightArm", "rightHand"]),
@@ -287,13 +325,23 @@ function clampInteger(value, minimum, maximum) {
   return Math.min(Math.max(number, minimum), maximum);
 }
 
-function normalizeWoundLocation(value) {
+function isRetiredHeartWound(locationKey, wound) {
+  if (locationKey !== "body") return false;
+  const resultKey = String(wound?.resultKey ?? "").trim();
+  return resultKey === "heart" || (!resultKey && Number(wound?.severityRoll) === 10);
+}
+
+function isRetiredRibWound(locationKey, wound) {
+  return locationKey === "body" && wound?.resultKey === "brokenRibs";
+}
+
+function normalizeWoundLocation(value, locationKey = null) {
   const objectValue = value && !Array.isArray(value) && typeof value === "object" ? value : null;
   const status = normalizeLegacyStatus(value);
   const hits = Array.isArray(value)
     ? value.length
     : Math.max(0, Math.floor(Number(objectValue?.hits) || (status === "ok" ? 0 : 1)));
-  const severityRoll = clampInteger(objectValue?.severityRoll ?? 0, 0, 10);
+  const severityRoll = clampInteger(objectValue?.severityRoll ?? 0, 0, MAX_WOUND_SEVERITY);
   const resultKey = typeof objectValue?.resultKey === "string" && objectValue.resultKey.trim()
     ? objectValue.resultKey.trim()
     : null;
@@ -304,14 +352,27 @@ function normalizeWoundLocation(value) {
     resultKey
   };
 
+  // Retire the former lethal body result without replaying its saving throw.
+  const retiredHeart = isRetiredHeartWound(locationKey, normalized);
+  if (retiredHeart) {
+    normalized.status = "critical";
+    normalized.severityRoll = 9;
+    normalized.resultKey = "internalOrganBleeding";
+  }
+  if (isRetiredRibWound(locationKey, normalized)) {
+    normalized.status = "wounded";
+    normalized.severityRoll = 3;
+    normalized.resultKey = "cripplingPain";
+  }
+
   if (objectValue?.legacy === true) normalized.legacy = true;
 
   const durationValue = Math.floor(Number(objectValue?.durationValue));
   if (Number.isFinite(durationValue) && durationValue > 0) normalized.durationValue = durationValue;
 
   const saveTotal = Number(objectValue?.saveTotal);
-  if (Number.isFinite(saveTotal)) normalized.saveTotal = saveTotal;
-  if (typeof objectValue?.saveSuccess === "boolean") normalized.saveSuccess = objectValue.saveSuccess;
+  if (!retiredHeart && Number.isFinite(saveTotal)) normalized.saveTotal = saveTotal;
+  if (!retiredHeart && typeof objectValue?.saveSuccess === "boolean") normalized.saveSuccess = objectValue.saveSuccess;
 
   const history = normalizeWoundHistory(objectValue?.history);
   if (history.length) normalized.history = history;
@@ -324,7 +385,7 @@ function normalizeCurrentWoundData(raw) {
   const data = { version: CURRENT_WOUND_DATA_VERSION, locations: {} };
 
   for (const key of LOCATION_KEYS) {
-    data.locations[key] = normalizeWoundLocation(source.locations?.[key]);
+    data.locations[key] = normalizeWoundLocation(source.locations?.[key], key);
   }
 
   return data;
@@ -340,38 +401,48 @@ function isCurrentLocation(value) {
     && Number(value.hits) >= 0
     && Number.isFinite(Number(value.severityRoll))
     && Number(value.severityRoll) >= 0
-    && Number(value.severityRoll) <= 10
+    && Number(value.severityRoll) <= MAX_WOUND_SEVERITY
     && (value.resultKey === null || typeof value.resultKey === "string" || value.resultKey === undefined)
     && (value.history === undefined || Array.isArray(value.history))
   );
 }
 
 function getWoundLocationForRoll(locationRoll) {
-  const roll = clampInteger(locationRoll, 1, 10);
-  return WOUND_LOCATION_RULES.find(location => location.rolls.includes(roll)) ?? WOUND_LOCATION_RULES[0];
+  const result = getWoundResultForRoll(locationRoll);
+  return WOUND_LOCATION_RULES.find(location => location.key === result.location) ?? null;
+}
+
+function getWoundResultForRoll(woundRoll) {
+  const roll = clampInteger(woundRoll, 1, 100);
+  return WOUND_ROLL_TABLE.find(result => roll >= result.min && roll <= result.max);
 }
 
 function getWoundOutcome(locationKey, severityRoll) {
   const location = WOUND_LOCATION_RULES.find(entry => entry.key === locationKey);
   const table = location ? WOUND_TABLES[location.table] : null;
-  const roll = clampInteger(severityRoll, 1, 10);
+  const roll = clampInteger(severityRoll, 1, MAX_WOUND_SEVERITY);
   return table?.find(outcome => roll >= outcome.min && roll <= outcome.max) ?? null;
 }
 
-function getNextWoundSeverityRoll(severityRoll) {
-  const roll = clampInteger(severityRoll, 0, 10);
-  if (roll <= 2) return 3;
-  if (roll <= 6) return 7;
-  if (roll <= 8) return 9;
-  return 10;
+function getWoundSeverityRank(locationKey, severityRoll) {
+  const location = WOUND_LOCATION_RULES.find(entry => entry.key === locationKey);
+  const table = location ? WOUND_TABLES[location.table] : null;
+  return table?.indexOf(getWoundOutcome(locationKey, severityRoll)) ?? -1;
 }
 
-function getPreviousWoundSeverityRoll(severityRoll) {
-  const roll = clampInteger(severityRoll, 0, 10);
-  if (roll <= 6) return 0;
-  if (roll <= 8) return 3;
-  if (roll === 9) return 7;
-  return 9;
+function getNextWoundSeverityRoll(severityRoll, locationKey) {
+  const location = WOUND_LOCATION_RULES.find(entry => entry.key === locationKey);
+  const table = location ? WOUND_TABLES[location.table] : null;
+  if (!table) return 0;
+  const rank = getWoundSeverityRank(locationKey, severityRoll);
+  return rank >= table.length - 1 ? table.at(-1).max : table[rank + 1].min;
+}
+
+function getPreviousWoundSeverityRoll(severityRoll, locationKey) {
+  const location = WOUND_LOCATION_RULES.find(entry => entry.key === locationKey);
+  const table = location ? WOUND_TABLES[location.table] : null;
+  const rank = getWoundSeverityRank(locationKey, severityRoll);
+  return rank <= 1 ? 0 : table[rank - 1].min;
 }
 
 function mergeLegacyLocations(sourceLocations, keys) {
@@ -405,10 +476,12 @@ function migrateLegacyWoundData(raw) {
     && LOCATION_KEYS.every(key => isCurrentLocation(locations[key]));
 
   if (hasCompleteCurrentData) {
-    for (const key of LOCATION_KEYS) data.locations[key] = normalizeWoundLocation(locations[key]);
+    for (const key of LOCATION_KEYS) data.locations[key] = normalizeWoundLocation(locations[key], key);
 
     const hasObsoleteLocations = Object.keys(locations).some(key => !LOCATION_KEYS.includes(key));
-    return { data, needsWrite: hasObsoleteLocations };
+    return { data, needsWrite: hasObsoleteLocations
+      || isRetiredHeartWound("body", locations.body)
+      || isRetiredRibWound("body", locations.body) };
   }
 
   for (const location of WOUND_LOCATION_RULES) {
@@ -427,14 +500,18 @@ export {
   CURRENT_WOUND_DATA_VERSION,
   LEGACY_LOCATION_KEYS,
   LOCATION_KEYS,
+  MAX_WOUND_SEVERITY,
   STATUS_RANKS,
   WOUND_LOCATION_RULES,
   WOUND_MIGRATION_VERSION,
+  WOUND_ROLL_TABLE,
   WOUND_TABLES,
   getNextWoundSeverityRoll,
   getPreviousWoundSeverityRoll,
   getWoundLocationForRoll,
   getWoundOutcome,
+  getWoundResultForRoll,
+  getWoundSeverityRank,
   migrateLegacyWoundData,
   normalizeCurrentWoundData,
   normalizeWoundLocation

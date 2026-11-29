@@ -392,10 +392,11 @@ test("a late Sunder click or an expired offer can never destroy an item", async 
   assert.equal(await promptForItem(f.target, { expiresAt: serverTime }), null);
 });
 
-test("the GM times out an unanswered owner prompt and applies damage exactly once", async t => {
+test("the GM enforces the saved world countdown and applies unanswered damage exactly once", async t => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1_000_000 });
   const f = fixture();
   const state = await f.plan();
+  game.settings = { get: () => 30 };
   globalThis.ChatMessage = { create: async data => {
     const request = {
       author: f.gm, flags: data.flags,
@@ -409,8 +410,11 @@ test("the GM times out an unanswered owner prompt and applies damage exactly onc
   const resolution = resolvePlan(f.message, state, f.options).then(state => { resolved = true; return state; });
   await new Promise(resolve => setImmediate(resolve));
   const request = game.messages[0];
-  assert.equal(request.getFlag("mk-shadowdark", "sunderingOffer").expiresAt, Date.now() + 10_000);
-  t.mock.timers.tick(9999);
+  const offer = request.getFlag("mk-shadowdark", "sunderingOffer");
+  assert.equal(offer.expiresAt, Date.now() + 30_000);
+  assert.equal(offer.durationMs, 30_000);
+  game.settings.get = () => 10;
+  t.mock.timers.tick(29999);
   await Promise.resolve();
   assert.equal(resolved, false);
   t.mock.timers.tick(1);

@@ -607,12 +607,12 @@ test("party selection enables fallback attempts and the open menu refreshes char
     dialog.form.elements.partyGroup.value = second.uuid;
     dialog.form.elements.partyGroup.listeners.change();
     assert.equal(input.disabled, false);
-    assert.ok(dialog.balance.innerHTML.includes("Party Treasure — second: 60 gp"));
+    assert.ok(dialog.balance.innerHTML.includes("Party Treasure (second): 60 gp"));
     dialog.select("skills-int-learn");
     await dialog.press("attempt");
     assert.equal(dialog.closed, false);
     assert.ok(dialog.balance.innerHTML.includes("4 DTP · 5 gp"));
-    assert.ok(dialog.balance.innerHTML.includes("Party Treasure — second: 30 gp"));
+    assert.ok(dialog.balance.innerHTML.includes("Party Treasure (second): 30 gp"));
     assert.equal(first.system.coins.gp, 60);
     assert.equal(second.system.coins.gp, 30);
     assert.equal(calls.messages[0].data.flags["mk-shadowdark"].downtime.groupUuid, second.uuid);

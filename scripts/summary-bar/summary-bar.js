@@ -260,7 +260,7 @@ import { getRestMode, onRest } from "../libs/resting.js";
 
     const isLostSpell = String(item.type ?? "").toLowerCase() === "spell" && item.system?.lost === true;
     return `
-      <button type="button" class="mk-summary-shortcut${isLostSpell ? " is-lost-spell" : ""}" data-mk-shortcut-slot="${index}" data-mk-shortcut-item-id="${escapeHtml(item.id)}" title="${escapeHtml(item.name)}${isLostSpell ? " — lost" : ""} — click to use; right-click to clear" aria-label="${escapeHtml(item.name)}">
+      <button type="button" class="mk-summary-shortcut${isLostSpell ? " is-lost-spell" : ""}" data-mk-shortcut-slot="${index}" data-mk-shortcut-item-id="${escapeHtml(item.id)}" title="${escapeHtml(item.name)}${isLostSpell ? " (lost)" : ""}. Click to use. Right-click to clear." aria-label="${escapeHtml(item.name)}">
         <img src="${escapeHtml(item.img ?? "icons/svg/item-bag.svg")}" alt="">
       </button>
     `;

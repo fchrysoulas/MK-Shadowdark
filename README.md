@@ -38,7 +38,7 @@ The Character Dashboard and its matching Item sheets are provided by the separat
 | Summary Bar | Compact HP, Luck, ability, rest, and inventory controls, with a sheet-collapse option. |
 | Downtime Points (DTP) | The hourglass button ("Downtime activities" on hover) opens Spiritualism, Skulduggery, Martial Training, Magical Research, and Learning Skills activities through native check dialogs; tracks downtime balances. |
 | Learning Skills | Supports paid trainers or another character as teacher, with DTP costs and shared-treasure payment options where applicable. |
-| Carousing | GM-managed events with individual or group rolls, contributions, automatic XP/DTP/Luck updates, and campaign-time advancement. |
+| Carousing | GM-managed events with individual or group rolls, contributions, automatic XP/DTP/Luck updates, and campaign-time advancement. An interrupted event shows the GM which character updates were confirmed and whether campaign time needs checking. |
 | Weapon Downtime Upgrades | GM controls for weapon-specific hit bonuses, damage bonuses, and damage-die increases. |
 
 ### Combat and spellcasting
@@ -47,19 +47,75 @@ The Character Dashboard and its matching Item sheets are provided by the separat
 | --- | --- |
 | Auto Damage | Applies targeted native attack and spell damage or healing, including damage traits and optional token feedback. |
 | Damage Traits | Property-based Resistance, Immunity, and Vulnerability for weapons, spells, and NPC attacks. |
-| Sundering | Offers eligible characters 10 seconds to destroy equipped Sundering gear and cancel incoming melee damage. A compact modal prompt shows the countdown; closing it or letting time run out takes damage. Requires Auto Damage. |
+| Sundering | Requires Auto Damage. The GM can set the decision time from 10 to 120 seconds under Auto Damage. Eligible characters have 10 seconds by default to sacrifice equipped Sundering gear and cancel incoming melee damage. Closing the prompt or letting it expire accepts the damage. |
 | Targeting Assistant | Keeps attack and spell targets valid, supports multiple targets, and automatically targets the caster for Self spells. |
 | Spell Area Templates | Places cubes, lines, circles, or straight walls to select affected tokens before casting, including sized bases on the isometric board. Near cubes are 6 × 6 cells; Far lines are 12 × 1. |
 | Spell Effects | Applies linked Spell Effect items to successful spell targets and removes Focus-linked effects when Focus ends. |
 | Focus Tracker | Tracks active Focus spells, capacity, maintenance checks, and spell loss, with sheet and chat controls. |
 | Targeted Spell DC | Uses target Active Effects to set the spellcasting DC; multiple targets use the highest applicable value. |
 | Death Timer | Centered, slightly translucent portrait controls for dying characters, death checks, damage penalties, and native Dead status. |
-| Detailed Wounds | GM-managed player injuries with location, severity, recovery, automatic penalties, and editable wound history. |
+| Detailed Wounds | GM-managed player injuries from one d100 table: 1-40 is Just a Scar; 41-100 determines location and injury, with recovery, automatic penalties, and editable wound history. |
 | Initiative | Individual player initiative with one shared hostile NPC roll and enemy turn. |
 | Morale Automation | Checks a hostile force at half strength, or a solo enemy at half HP; supports a morale leader, immunity, and Fleeing status. |
+| Land Battle | Scene-saved hex battlefield for warband NPCs, with drag-and-drop deployment and movement, one unit per hex, reserves, rounds, independent HP, and recorded battle outcomes. |
 | Torch Attack | Runs torch attacks through Shadowdark's native attack workflow. |
+| Brawl | Melee weapon entry: attacker STR opposed by the defender's choice of STR or DEX, using native check dialogs. Both sides reroll ties until there is a winner, who can do whatever makes sense in the scene. Requires an active GM. |
+
+Target one other token and click the **Brawl** weapon row in the native melee/attack list or Character Dashboard. Both brawlers must be on the current Scene. The defender's owner or GM chooses STR or DEX from the defense prompt. After both rolls, a new result card appears below them in chat. The rolls and result card respect the visibility selected in the native dialogs. When that visibility excludes the next roller, their owner receives a separate whispered prompt with no roll totals. On a tie, the attacker's owner or GM clicks **Reroll attacker STR**, then the defender makes a new STR or DEX check. Repeat ties until one side wins. The result card highlights the winner in green and gives examples such as grappling, shoving, or inflicting 1d4 damage. The table decides what makes sense in the scene and handles any effects, movement, or damage.
 
 On a spell's **Details** tab, use **Spell area template** to keep automatic core presets, configure a custom area, or choose manual token targets. Place or aim the preview, rotate with **R**, and confirm to open the normal casting dialog. **Escape** cancels and restores earlier targets. You can exclude affected creatures when the spell limits its targets. **Fire Wall** selects six connected cells (30 ft), can bend, and needs no creature targets. A successful cast creates one shaped tile with animated fire; a GM must be online. The animation needs no extra modules, respects reduced-motion settings, and can be disabled with **Animated fire** on a custom contiguous-wall template. With Focus Tracker enabled, the tile disappears when the caster fails a Focus check or chooses **End Focus**. The GM can also move or delete it in Tile Controls. Available with Targeting Assistant enabled; ongoing damage, elevation, and wall blocking remain GM-managed.
+
+#### Land battles
+
+Open a Scene and choose the **chess knight** button (**Land Battle**) in Token Scene Controls. The GM chooses Allies or Enemies, then drops NPC actors representing warbands onto empty hexes or into Reserves. Each drop creates a separate battle unit, so several companies can use the same NPC. Move units by dragging and dropping them onto empty hexes. After a drop, the miniature travels gradually along a shortest open route, one hex at a time. Occupied hexes block passage and drops; unreachable destinations are rejected. Click a unit to select it for inspection or editing. Travelling units finish their animation before they can be dragged again. Terrain angle changes and sheet refreshes preserve movement progress, and reduced-motion preferences skip the animation. Reserves also accepts units withdrawn from the field.
+
+The battlefield defaults to a top-down view. In **Battle setup**, set **Terrain angle (°)** from 0 to 80 and **Save** to tilt the ground; 0° restores top-down. The angle is saved per Scene and shared with all viewers. Army tokens display as full standing miniatures, with their bases anchored to their hexes and their figures and labels upright at every angle. Transparent token artwork is shown in full. New deployments use the NPC's token texture, falling back to its portrait. Terrain painting, deployment, and movement follow the configured angle.
+
+Double-click a miniature, occupied hex, or reserve unit to open its source NPC sheet, subject to the viewer's normal actor permissions. Single clicks select units and preserve their positions.
+
+Miniature labels include an HP bar and current orders; reserves also show orders and defeated units. Selected or hovered miniatures stay above nearby figures so their labels remain visible. Battle setup, Terrain, and Battle log keep their expanded or collapsed state while the board refreshes. Keyboard selection retains focus, and observers can use the selected unit's **NPC sheet** button with their normal actor permissions.
+
+The GM can open **Terrain**, choose a preset, select **Paint tiles**, and click hexes to assign textures. Presets include clear fields, hills, a river, forest clearing, pond, dirt, snow transition, and farmland. Use the folder button to browse or upload other textures. **Tall hex tile (256 x 384)** preserves the supplied tiles' vertical overlap for hills and trees; **Flat texture** clips ordinary images to the hex. **Fill map with this texture** applies the brush to every hex, **Erase tiles** restores individual hexes to the plain grid, and **Done** returns to unit selection and drag-and-drop. Textures and terrain types are saved per Scene and follow its terrain angle. Painting preserves units and battle stats; terrain effects on movement or combat remain manually adjudicated. Artwork credits and original source terms are in [the terrain attribution](assets/land-battle/terrain/ATTRIBUTION.md).
+
+Select a unit to edit its battle HP, AC, level, army, orders, and notes. Resolve attacks and morale at the table using your warband rules, then use **Warband resolution** to choose the opposing unit, record damage, and optionally mark it Routed. The acting unit becomes Spent; already routed units stay Routed until the GM changes their orders. **Next round** readies spent units while preserving routing and HP. A result submitted after its displayed round has ended is rejected so the GM can review the current round before recording it again. Rolls, movement allowances, attack ranges, and morale thresholds are adjudicated manually. The battle log keeps the latest 60 results and roster events.
+
+**Battle setup** names the battlefield and sizes each dimension from 4 to 24 hexes. Set **Hex size (px)** from 48 to 240 pixels, then **Save**, to adjust the height of an untilted hex (96 pixels by default). The grid, miniatures, and base markers scale together; existing units keep their hexes. Adjust **Token scale (%)** from 25% to 200% (100% by default) to resize miniature artwork independently of the hex size. Figures stay anchored to their hexes and labels remain readable at every terrain angle. Withdraw units from outer hexes before reducing the number of rows or columns. Each Scene stores its own battle, hex size, terrain angle, and token scale, which players can open and inspect. An active GM serializes changes, including requests from other GMs. Battle units keep separate stats and positions; changes here preserve the source NPCs, tokens, ordinary Combat, and encounter services.
+
+#### Detailed Wounds
+
+Open the character's Wounds summary. The GM can click **Random Wound** to roll **1d100** once for both the location and injury. Results **1-40** are **Just a Scar** and leave existing wounds untouched. Non-permanent injuries come first, followed by permanent injuries at **85-99** and instant death at **100**:
+
+| d100 | Location | Injury |
+| --- | --- | --- |
+| 1-40 | Any | Just a Scar |
+| 41-46 | Head | Concussion |
+| 47-52 | Right Arm | Crippling Pain |
+| 53-58 | Left Arm | Crippling Pain |
+| 59-64 | Body | Crippling Pain |
+| 65-70 | Right Leg | Crippling Pain |
+| 71-76 | Left Leg | Crippling Pain |
+| 77 | Head | Broken Jaw |
+| 78 | Right Arm | Broken Arm |
+| 79 | Left Arm | Broken Arm |
+| 80-81 | Right Leg | Broken Leg |
+| 82-83 | Left Leg | Broken Leg |
+| 84 | Body | Internal Organ Bleeding (Bleeding; -1 CON) |
+| 85-86 | Right Arm | Lost Fingers (-1 DEX permanently) |
+| 87-88 | Left Arm | Lost Fingers (-1 DEX permanently) |
+| 89 | Head | Ear Damage (DISADV on hearing-based WIS checks permanently) |
+| 90 | Head | Lost Teeth |
+| 91 | Head | Lost Eye |
+| 92 | Right Arm | Lost Hand |
+| 93 | Left Arm | Lost Hand |
+| 94 | Right Leg | Lost Foot |
+| 95 | Left Leg | Lost Foot |
+| 96 | Right Arm | Lost Arm |
+| 97 | Left Arm | Lost Arm |
+| 98 | Right Leg | Lost Leg |
+| 99 | Left Leg | Lost Leg |
+| 100 | Head | Instant Death |
+
+Another injury to an already wounded location can worsen its current result; instant death from a random wound still requires 100. Body wounds cause internal bleeding instead of a heart-related death save. Saved heart wounds convert to internal bleeding, and saved Broken Ribs become Crippling Pain with the same -1 CON penalty, retaining their history. Other existing wounds retain their penalties and recovery durations. Left-click a location to worsen it or right-click to improve it; players can inspect the board, while the GM manages injuries.
 
 ### Equipment and tokens
 
@@ -86,14 +142,22 @@ Controls are GM-only; players see the board and drag their own tokens normally. 
 | Feature | Summary |
 | --- | --- |
 | Group Sheet | Shared party workspace for active members, status, treasure, inventory, activities, and linked campaign assets. |
-| Shared Inventory | Slot-based item cards with drag-and-drop transfers to owned characters and GM-managed disposal. |
+| Shared Inventory | Drag gear from an owned character into Shared Items to deposit all or part of a stack. Group observers can deposit and withdraw gear through the active GM. Items from the directory or a compendium are copied. |
 | Traveling | Assign Pathfind, March, Lookout, and Scavenge; submit native checks through Prompt Travelling and reveal progress at activity breakpoints. |
 | Camping | Assign Bed Down, Cook, Craft, Entertain, Scavenge, Hunt, Keep Watch, and Predict, with resource handling and reset controls. |
 | Party Roles and Roster | Manage marching order, exploration roles, watches, hirelings, warbands, mounts, assignments, and weekly payroll. |
-| Boat Actors | Command Deck sheets for hull HP, AC, crew, passengers, cargo, and ship notes; link boats to a Group Sheet. |
+| Boat Actors | Shadowdark parchment sheets for hull HP, AC, ship cost and automatic repair estimates, crew, passengers, cargo, and ship notes; link boats to a Group Sheet. Overview includes editable native Attacks, Special Attacks, and Features, with attack rolls and item drops. |
 | Bastion Actors | Stronghold sheets for construction, upgrades, defenses, warband wages, and an optional 100-slot Vault. |
 
-Traveling, Camping, marching order, and watches are managed in the Group Sheet. Group, Boat, and Bastion sheets offer Dark and Light themes.
+Traveling, Camping, marching order, and watches are managed in the Group Sheet. Group and Bastion sheets offer Dark and Light themes. Boats use the character sheet’s parchment, inked headings, and portrait header. Boat AC and current/maximum Hull HP stay together in the header across tabs.
+
+On the Boat **Overview**, vessel class, speed, and ship cost appear above the crew, cargo, and passenger capacities on the left. The attack rows work like Shadowdark’s NPC sheet. Click an attack or a special attack with an attack bonus to roll. Click a feature or a special attack without an attack bonus to show its item card in chat. Right-click a row to edit or delete the item. A damaged hull shows the cost of a full repair. Each HP costs the ship price divided by maximum hull HP, rounded down to whole gp. The GM can choose **Repair Hull** to preview and restore fewer HP. The table handles payment.
+
+The boat uses the character sheet’s configured header background and shows speed beside the vessel type. Expanded attack descriptions stay open when the sheet refreshes.
+
+**Aboard** keeps the working crew (sailors and warriors) separate from the 10 passenger places on every ship. An NPC crew row can represent several sailors or warriors using its Count field. Drop an individual or a Group on Passengers. A Group boards its active members individually, skipping anyone already aboard. Drop actors onto either manifest and move them between lists with the arrows or by dragging. **Disembark** removes a person from the manifest. **Undo** restores the last person you disembarked to their place and role. A ship needs half its full crew, rounded up. Below that minimum, its effective speed halves and shipboard tasks take disadvantage. The speed field keeps the full-crew speed. Shadowdark applies the penalty to native d20 rolls for the ship and its manifest, including Shift-click rolls. Disembark characters when they go ashore.
+
+On **Cargo**, open a card’s actions menu or right-click it and choose **Transfer**. Eligible crew and passengers appear first in the destination list. On **Effects**, inspect effects and conditions or expand **Active Effects** to manage individual effects and add predefined effects, as on an NPC sheet. On **Notes**, boat owners can edit and save the ship log with the same rich-text editor as on the PC sheet.
 
 Boat Cargo and Bastion Vault moves and discards require an active GM, who processes requests in order and rechecks ownership, item quantities, and storage capacity.
 

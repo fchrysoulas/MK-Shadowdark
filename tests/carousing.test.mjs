@@ -6,7 +6,7 @@ import {
 } from "../scripts/carousing/outcomes.js";
 import {
   buildCarousingMenu, buildCarousingTable, getCarousingLocation,
-  getCarousingUpdate, openCarousingMenu, performCarousing, readCarousingForm, validateCarousingEvent
+  getCarousingUpdate, openCarousingMenu, performCarousing, readCarousingForm, renderCarousingReview, validateCarousingEvent
 } from "../scripts/carousing/carousing.js";
 
 const translations = JSON.parse(readFileSync(new URL("../lang/en.json", import.meta.url), "utf8"));
@@ -45,6 +45,7 @@ function setup({ gm = true, totals = [8, 10], pulp = false } = {}) {
     calls.updates.push(updates);
     return updates.map(update => {
       const actor = actors.get(update._id);
+      actor.flags[MODULE_ID].lastCarousingEvent = update[`flags.${MODULE_ID}.lastCarousingEvent`];
       actor.flags[MODULE_ID].dtp = update[`flags.${MODULE_ID}.dtp`];
       actor.system.coins.gp = update["system.coins.gp"];
       actor.system.level.xp = update["system.level.xp"];
@@ -58,12 +59,14 @@ function setup({ gm = true, totals = [8, 10], pulp = false } = {}) {
     getSpeaker: ({ actor }) => ({ actor: actor.id }),
     create: async data => {
       const message = {
-        ...data, writes: [],
+        ...data, id: "carousing-event", writes: [],
         async update(change) {
           this.writes.push(change);
           if (change.content) this.content = change.content;
           const status = change[`flags.${MODULE_ID}.carousing.status`];
           if (status) this.flags[MODULE_ID].carousing.status = status;
+          const progress = change[`flags.${MODULE_ID}.carousing.progress`];
+          if (progress) this.flags[MODULE_ID].carousing.progress = structuredClone(progress);
           return this;
         }
       };
@@ -217,6 +220,37 @@ test("failed actor updates preserve the rolled chat report and do not advance ti
     assert.equal(calls.time.length, 0);
     assert.equal(calls.errors.length, 1);
   } finally { console.error = originalError; }
+});
+
+test("GM review identifies committed participants and the campaign time phase across interruptions", async () => {
+  for (const failure of ["partial", "time", "finalReport"]) {
+    const { calls } = setup();
+    if (failure === "partial") {
+      const save = Actor.updateDocuments;
+      Actor.updateDocuments = async updates => { await save(updates.slice(0, 1)); throw Error("lost acknowledgement"); };
+    } else if (failure === "time") game.time.advance = () => { throw Error("time update interrupted"); };
+    else {
+      const create = ChatMessage.create;
+      ChatMessage.create = async data => {
+        const message = await create(data);
+        const save = message.update.bind(message);
+        message.update = change => {
+          if (change[`flags.${MODULE_ID}.carousing.status`] === "complete") throw Error("report interrupted");
+          return save(change);
+        };
+        return message;
+      };
+    }
+    assert.equal(await performCarousing(event(), { confirmed: true }), false);
+    const message = calls.messages[0];
+    let details;
+    renderCarousingReview(message, { querySelector: () => ({ insertAdjacentHTML: (_position, html) => { details = html; } }) });
+    assert.match(details, /&lt;a&gt;: Character updates confirmed/);
+    assert.match(details, failure === "partial" ? /&lt;b&gt;: Check XP/ : /&lt;b&gt;: Character updates confirmed/);
+    assert.match(details, { partial: /has not started/, time: /Check campaign time/, finalReport: /time advance confirmed/ }[failure]);
+    assert.equal(calls.rolls.length, 2);
+    assert.equal(calls.time.length, failure === "finalReport" ? 1 : 0);
+  }
 });
 
 test("duplicate clicks are locked and resources are rechecked after dice evaluation", async () => {

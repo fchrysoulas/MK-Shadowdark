@@ -3,7 +3,7 @@ import { hasProperty, isEquipped, isStashed } from "../libs/equipment.js";
 const MODULE_ID = "mk-shadowdark";
 const OFFER_FLAG = "sunderingOffer";
 const RESPONSE_FLAG = "sunderingResponse";
-const DECISION_TIMEOUT_MS = 10_000;
+const DEFAULT_DURATION_MS = 10_000;
 const activeDialogs = new Set();
 const waitingDecisions = new Map();
 
@@ -11,9 +11,14 @@ function decisionTime() {
   return globalThis.game?.time?.serverTime ?? Date.now();
 }
 
+function decisionDuration() {
+  const seconds = globalThis.game?.settings?.get?.(MODULE_ID, "sunderingDecisionSeconds");
+  return Number.isInteger(seconds) && seconds >= 10 && seconds <= 120 ? seconds * 1000 : DEFAULT_DURATION_MS;
+}
+
 function offerDeadline(message) {
   const data = message?.getFlag?.(MODULE_ID, OFFER_FLAG) ?? message?.flags?.[MODULE_ID]?.[OFFER_FLAG];
-  return data?.expiresAt ?? ((message?.timestamp ?? decisionTime()) + DECISION_TIMEOUT_MS);
+  return data?.expiresAt ?? ((message?.timestamp ?? decisionTime()) + DEFAULT_DURATION_MS);
 }
 
 function localize(key, data = {}) {
@@ -112,7 +117,7 @@ function responseChoice(response, sourceMessage, target, actor) {
   return offer.items.some(item => item.id === data.itemId) ? data.itemId : undefined;
 }
 
-async function promptForItem(target, { expiresAt = decisionTime() + DECISION_TIMEOUT_MS } = {}) {
+async function promptForItem(target, { durationMs = decisionDuration(), expiresAt = decisionTime() + durationMs } = {}) {
   const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
   if (!DialogV2?.wait) throw new Error("Foundry DialogV2 is unavailable for Sundering.");
   const offer = target.sundering;
@@ -148,8 +153,8 @@ async function promptForItem(target, { expiresAt = decisionTime() + DECISION_TIM
         </select></label>
         <p class="mk-sundering-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>${localize("destroyWarning")}</p>
         <div class="mk-sundering-timer" role="timer" aria-live="off">
-          <div><span>${localize("timeoutHint")}</span><strong data-sundering-countdown>${localize("countdown", { seconds: 10 })}</strong></div>
-          <progress max="${DECISION_TIMEOUT_MS}" value="${DECISION_TIMEOUT_MS}" aria-label="${escapeHtml(localize("timeRemaining"))}"></progress>
+          <div><span>${localize("timeoutHint")}</span><strong data-sundering-countdown>${localize("countdown", { seconds: Math.ceil((expiresAt - decisionTime()) / 1000) })}</strong></div>
+          <progress max="${durationMs}" value="${Math.max(0, expiresAt - decisionTime())}" aria-label="${escapeHtml(localize("timeRemaining"))}"></progress>
         </div>
       </section>`,
       buttons: [
@@ -188,7 +193,7 @@ async function showOffer(message) {
   if (activeDialogs.has(key)) return;
   activeDialogs.add(key);
   try {
-    const itemId = await promptForItem(data.target, { expiresAt: offerDeadline(message) });
+    const itemId = await promptForItem(data.target, { expiresAt: offerDeadline(message), durationMs: data.durationMs ?? DEFAULT_DURATION_MS });
     if (message.getFlag(MODULE_ID, OFFER_FLAG)?.resolved) return;
     const itemName = data.target.sundering.items.find(item => item.id === itemId)?.name;
     await ChatMessage.create({
@@ -237,12 +242,13 @@ async function waitForDecision(message, target, actor) {
         && data.target.sundering.userId === offer.userId && !data.resolved;
     });
     if (!request && !previousResponse) {
+      const durationMs = decisionDuration();
       request = await ChatMessage.create({
         user: game.user.id,
         content: `<p>${localize("waiting", { actor: escapeHtml(target.actorName) })}</p>`,
         whisper: [...new Set([offer.userId, ...Array.from(game.users ?? []).filter(user => user.active && user.isGM).map(user => user.id)])],
         flags: { [MODULE_ID]: { [OFFER_FLAG]: {
-          messageId: message.id, target, resolved: false, expiresAt: decisionTime() + DECISION_TIMEOUT_MS
+          messageId: message.id, target, resolved: false, durationMs, expiresAt: decisionTime() + durationMs
         } } }
       });
     }

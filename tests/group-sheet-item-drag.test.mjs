@@ -143,3 +143,34 @@ test("dropping a shared-item transfer onto any Group Sheet leaves it in its sour
   });
   assert.equal(result, false);
 });
+
+test("a normal character drop asks for quantity and moves that amount, while directory and compendium drops copy", async () => {
+  const gm = { id: "gm", active: true, isGM: true };
+  globalThis.game = { user: gm, users: [gm], i18n: { localize: key => key, format: key => key } };
+  const gear = { id: "gear", uuid: "Actor.hero.Item.gear", documentName: "Item", type: "Basic",
+    system: { quantity: 5 }, toObject() { return { type: this.type, system: { ...this.system } }; },
+    async update(update) { this.system.quantity = update["system.quantity"]; } };
+  gear.parent = { uuid: "Actor.hero", documentName: "Actor", type: "Player", items: new Map([[gear.id, gear]]) };
+  const contents = [];
+  const group = { uuid: "Actor.party", documentName: "Actor", getFlag: (_scope, key) => key === "isGroup",
+    async createEmbeddedDocuments(_type, data) { contents.push(...data); return data; } };
+  const sheet = new MKGroupSheet(group);
+  sheet.isEditable = true;
+  sheet.render = () => {};
+  const worldItem = { ...gear, uuid: "Item.original", parent: null, system: { quantity: 4 } };
+  const compendiumItem = { ...gear, uuid: "Compendium.pack.Item.original", parent: null, pack: "pack", system: { quantity: 7 } };
+  const docs = new Map([gear, group, worldItem, compendiumItem].map(doc => [doc.uuid, doc]));
+  globalThis.fromUuid = async uuid => docs.get(uuid);
+  const drop = uuid => sheet._onDrop({ preventDefault() {}, target: { closest: () => null }, data: { type: "Item", uuid } });
+  foundry.applications.api = { DialogV2: { prompt: async () => null } };
+  await drop(gear.uuid);
+  assert.equal(contents.length, 0);
+  foundry.applications.api.DialogV2.prompt = async config => config.ok.callback(null, { form: { elements: { quantity: { valueAsNumber: 3 } } } });
+  await drop(gear.uuid);
+  await drop(worldItem.uuid);
+  await drop(compendiumItem.uuid);
+  assert.deepEqual(contents.map(item => item.system.quantity), [3, 4, 7]);
+  assert.equal(gear.system.quantity, 2);
+  assert.equal(worldItem.system.quantity, 4);
+  assert.equal(compendiumItem.system.quantity, 7);
+});

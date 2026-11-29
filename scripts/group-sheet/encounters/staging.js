@@ -681,7 +681,7 @@ function actorResolutionLabel(resolution) {
     case "world-name-match": return "World Actor matched by unique name";
     case "reused-import": return "Previously imported staging Actor (reused)";
     case "compendium": return "Compendium Actor (imports only after Deploy)";
-    default: return "Actor unresolved — manual staging required";
+    default: return "Actor unresolved. Manual staging required.";
   }
 }
 
@@ -706,7 +706,7 @@ function stagingPreviewContent(data, preview) {
 
 async function chooseStagingOptions(data, defaults, availability) {
   return waitForGmDialog({
-    title: "Stage Encounter — Options",
+    title: "Stage Encounter (Options)",
     content: stagingOptionsContent(data, availability, defaults),
     buttons: [
       {
@@ -764,7 +764,7 @@ async function confirmStagingPreview(data, preview) {
   });
 
   return waitForGmDialog({
-    title: `Stage Encounter — ${preview.canDeploy ? "Confirm Preview" : "Manual Preview"}`,
+    title: `Stage Encounter (${preview.canDeploy ? "Confirm Preview" : "Manual Preview"})`,
     content: stagingPreviewContent(data, preview),
     buttons,
     close: () => null,

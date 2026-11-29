@@ -663,7 +663,8 @@ import { onCharacterSheetRender } from "../libs/sheet-render-adapter.js";
   }
 
   function buildHeaderBackgroundCss(imagePath) {
-    return `.shadowdark.sheet.player.mk-character-sheet-tweaks .SD-header {
+    return `.shadowdark.sheet.player.mk-character-sheet-tweaks .SD-header,
+.mk-boat-sheet-window .mk-boat-sheet .SD-header {
   background-image: url("${cssUrlEscape(imagePath)}") !important;
   background-position: center center !important;
   background-repeat: no-repeat !important;

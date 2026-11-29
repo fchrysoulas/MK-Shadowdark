@@ -2,10 +2,13 @@ import { onCharacterSheetRender } from "../libs/sheet-render-adapter.js";
 import {
   WOUND_MIGRATION_VERSION,
   WOUND_LOCATION_RULES,
+  WOUND_ROLL_TABLE,
+  MAX_WOUND_SEVERITY,
   getNextWoundSeverityRoll,
   getPreviousWoundSeverityRoll,
-  getWoundLocationForRoll,
   getWoundOutcome,
+  getWoundResultForRoll,
+  getWoundSeverityRank,
   migrateLegacyWoundData,
   normalizeCurrentWoundData
 } from "./detailed-wounds-migration.js";
@@ -42,10 +45,10 @@ import {
 
   const LOCATIONS = Object.freeze(WOUND_LOCATION_RULES.map(location => ({
     ...location,
-    roll: location.rolls[0],
-    rollLabel: location.rolls.length === 1
-      ? String(location.rolls[0])
-      : `${location.rolls[0]}-${location.rolls[location.rolls.length - 1]}`,
+    roll: WOUND_ROLL_TABLE.find(result => result.location === location.key).min,
+    rollLabel: WOUND_ROLL_TABLE.filter(result => result.location === location.key)
+      .map(result => result.min === result.max ? String(result.min) : `${result.min}-${result.max}`)
+      .join(", "),
     ...LOCATION_PRESENTATION[location.key]
   })));
 
@@ -252,9 +255,9 @@ import {
       <div class="mk-wounds-shell">
         <header class="mk-wounds-header SD-banner">
           <button type="button" class="mk-wounds-random-roll" data-action="roll-random-wound"${editable ? "" : " disabled"}>
-            <i class="fa-solid fa-dice-d10"></i><span>Random Wound</span><b>2d10</b>
+            <i class="fa-solid fa-dice-d10"></i><span>Random Wound</span><b>1d100</b>
           </button>
-          <p class="mk-wounds-rules-note">Location d10: 1 Head · 2-3 Right Arm · 4-5 Left Arm · 6-8 Body · 9 Right Leg · 10 Left Leg. Roll a second d10 on that location's severity table.</p>
+          <p class="mk-wounds-rules-note">Roll once on the d100 wound table: 1-40 Just a Scar · 41-89 Non-permanent injuries · 90-99 Permanent injuries · 100 Instant Death. The same roll determines the location and injury.</p>
         </header>
 
         <div class="mk-wounds-map">
@@ -284,7 +287,7 @@ import {
         title="${escapeHtml(location.label)}: ${escapeHtml(resultLabel)}. ${escapeHtml(consequence)} ${action}"${editable ? "" : " disabled"}>
         <span class="mk-wounds-location-icon"><i class="${location.icon}"></i></span>
         <span class="mk-wounds-location-copy">
-          <strong>${escapeHtml(location.rollLabel)}. ${escapeHtml(location.label)}</strong>
+          <strong>${escapeHtml(location.label)}</strong>
           <small>${escapeHtml(resultLabel)}${penalties ? ` · ${escapeHtml(penalties)}` : ""}</small>
           <em>${escapeHtml(consequence)}</em>
         </span>
@@ -313,7 +316,7 @@ import {
 
     const data = normalizeData(actor.getFlag(MODULE_ID, FLAG_KEY));
     const current = getLocationEntry(data, locationKey);
-    const nextSeverity = getNextWoundSeverityRoll(Number(current.severityRoll) || minimumSeverityForStatus(current.status));
+    const nextSeverity = getNextWoundSeverityRoll(Number(current.severityRoll) || minimumSeverityForStatus(current.status), locationKey);
     await setWoundResult(actor, locationKey, nextSeverity, data, true);
   }
 
@@ -324,7 +327,7 @@ import {
 
     const data = normalizeData(actor.getFlag(MODULE_ID, FLAG_KEY));
     const current = getLocationEntry(data, locationKey);
-    const nextSeverity = getPreviousWoundSeverityRoll(Number(current.severityRoll) || 0);
+    const nextSeverity = getPreviousWoundSeverityRoll(Number(current.severityRoll) || 0, locationKey);
     data.locations[locationKey] = nextSeverity > 0
       ? await createWoundEntry(locationKey, nextSeverity, Number(current.hits) || 1)
       : createEmptyWoundEntry();
@@ -335,16 +338,19 @@ import {
   async function rollRandomWound(actor) {
     if (!game.user?.isGM || !isPlayerActor(actor)) return;
 
-    // Separate terms let Dice So Nice style only the severity die.
-    const roll = new Roll("1d10 + 1d10");
-    setSeverityDieAppearance(roll);
+    const roll = new Roll("1d100");
+    setWoundDieAppearance(roll);
     await roll.evaluate();
-    const [locationResult = 1, severityResult = 1] = getDieResults(roll);
-    const locationRoll = Math.min(Math.max(locationResult, 1), 10);
-    const locationRule = getWoundLocationForRoll(locationRoll);
-    const location = getLocation(locationRule.key) ?? LOCATIONS[0];
-    const severity = getRandomWoundSeverity(location.key, severityResult);
-    const applied = await applyRandomWound(actor, location.key, severity);
+    const rollTotal = Math.min(Math.max(Math.floor(Number(roll.total) || 1), 1), 100);
+    const result = getWoundResultForRoll(rollTotal);
+    const location = getLocation(result.location);
+    const severity = {
+      label: result.outcome.label,
+      status: getStatus(result.outcome.status),
+      outcome: result.outcome,
+      severityRoll: result.severityRoll
+    };
+    const applied = location ? await applyRandomWound(actor, location.key, severity) : null;
     const appliedOutcome = applied?.outcome ?? severity.outcome;
     const appliedEntry = applied?.entry ?? null;
     const resultDetails = formatWoundDetails(appliedOutcome, appliedEntry);
@@ -353,50 +359,27 @@ import {
     await roll.toMessage(
       {
         speaker: ChatMessage.getSpeaker({ actor }),
-        flavor: `Random Wound: ${escapeHtml(actor.name)} - ${locationRoll}. ${escapeHtml(location.label)} / ${escapeHtml(appliedOutcome?.label ?? severity.label)} (severity ${severityResult})${resultDetails ? `: ${escapeHtml(resultDetails)}` : ""}`
+        flavor: `Random Wound: ${escapeHtml(actor.name)} - ${rollTotal}: ${location ? `${escapeHtml(location.label)} / ` : ""}${escapeHtml(appliedOutcome?.label ?? severity.label)}${resultDetails ? `: ${escapeHtml(resultDetails)}` : ""}`
       },
       { rollMode: publicMode }
     );
 
-    return { roll, location, locationRoll, severityResult, severity };
+    return { roll, rollTotal, result, location, severity };
   }
 
-  function getDieResults(roll) {
-    const results = [];
-    for (const die of roll?.dice ?? []) {
-      for (const result of die.results ?? []) {
-        if (result?.active === false) continue;
-        const value = Number(result?.result);
-        if (Number.isFinite(value)) results.push(value);
-      }
-    }
-    return results;
-  }
-
-  function setSeverityDieAppearance(roll) {
+  function setWoundDieAppearance(roll) {
     if (!game.dice3d || !Array.isArray(roll?.terms)) return;
 
-    const d10Terms = roll.terms.filter(term => Number(term?.faces) === 10);
-    const severityDie = d10Terms[1];
-    if (!severityDie) return;
+    const woundDie = roll.terms.find(term => Number(term?.faces) === 100);
+    if (!woundDie) return;
 
-    severityDie.options = severityDie.options ?? {};
-    severityDie.options.appearance = {
+    woundDie.options = woundDie.options ?? {};
+    woundDie.options.appearance = {
       colorset: "custom",
       foreground: "#fff4f4",
       background: "#b71c1c",
       outline: "#5a0000",
       edge: "#5a0000"
-    };
-  }
-
-  function getRandomWoundSeverity(location, severityRoll) {
-    const outcome = getWoundOutcome(location, severityRoll);
-    return {
-      label: outcome?.label ?? "Scar",
-      status: getStatus(outcome?.status ?? "ok"),
-      outcome,
-      severityRoll: Math.min(Math.max(Math.floor(Number(severityRoll) || 1), 1), 10)
     };
   }
 
@@ -412,17 +395,24 @@ import {
     const currentIsActive = isActiveWound(currentLocation) && currentOutcome?.key !== "scar";
     const rolledSeverity = severity.severityRoll;
 
+    if (currentOutcome?.fatal && !severity.outcome.fatal) {
+      return { entry: currentLocation, outcome: currentOutcome };
+    }
+
     if (currentIsActive && rolledSeverity <= 2 && currentOutcome) {
       return { entry: currentLocation, outcome: currentOutcome };
     }
 
     // A new injury can worsen an existing location, but a scar cannot erase a
     // wound that is already recorded there.
-    const nextSeverity = currentIsActive && rolledSeverity <= 2
-      ? currentSeverity
-      : currentIsActive
-        ? Math.max(rolledSeverity, getNextWoundSeverityRoll(currentSeverity))
-        : rolledSeverity;
+    const worsenedSeverity = getNextWoundSeverityRoll(currentSeverity, locationKey);
+    let nextSeverity = currentIsActive
+      && getWoundSeverityRank(locationKey, worsenedSeverity) > getWoundSeverityRank(locationKey, rolledSeverity)
+      ? worsenedSeverity : rolledSeverity;
+    // Repeated head injuries may worsen, but random instant death requires 100.
+    if (!severity.outcome.fatal && getWoundOutcome(locationKey, nextSeverity)?.fatal) {
+      nextSeverity = getPreviousWoundSeverityRoll(nextSeverity, locationKey);
+    }
     const hits = Math.max(0, Number(currentLocation?.hits) || 0) + 1;
     const result = await setWoundResult(actor, locationKey, nextSeverity, data, true, hits);
     return result;
@@ -441,12 +431,12 @@ import {
     await actor.setFlag(MODULE_ID, FLAG_KEY, data);
     await syncWoundPenaltyEffect(actor, data);
 
-    if (resolveConsequences) await resolveWoundConsequences(actor, location, entry, outcome, data);
+    if (resolveConsequences) await resolveWoundConsequences(actor, outcome);
     return { entry, outcome };
   }
 
   async function createWoundEntry(location, severityRoll, hits) {
-    const roll = Math.min(Math.max(Math.floor(Number(severityRoll) || 1), 1), 10);
+    const roll = Math.min(Math.max(Math.floor(Number(severityRoll) || 1), 1), MAX_WOUND_SEVERITY);
     const outcome = getWoundOutcome(location, roll);
     const entry = {
       status: outcome?.status ?? "ok",
@@ -468,71 +458,9 @@ import {
     return { status: "ok", hits: 0, severityRoll: 0, resultKey: null };
   }
 
-  async function resolveWoundConsequences(actor, location, entry, outcome, data) {
+  async function resolveWoundConsequences(actor, outcome) {
     if (outcome?.prone) await applyConfiguredStatus(actor, "prone");
-
-    let died = Boolean(outcome?.fatal);
-    if (outcome?.save?.dc) {
-      const save = await rollConstitutionSave(actor, outcome.save.dc);
-      entry.saveTotal = save.total;
-      entry.saveSuccess = save.success;
-      data.locations[location] = entry;
-      await actor.setFlag(MODULE_ID, FLAG_KEY, data);
-      died = !save.success;
-    }
-
-    if (died) await markActorDead(actor);
-  }
-
-  async function rollConstitutionSave(actor, dc) {
-    const modifier = getConstitutionModifier(actor);
-    const formula = `1d20${modifier >= 0 ? ` + ${modifier}` : ` - ${Math.abs(modifier)}`}`;
-    const roll = new Roll(formula);
-    await roll.evaluate();
-    const total = Number(roll.total) || 0;
-    const success = total >= dc;
-    const publicMode = globalThis.CONST?.DICE_ROLL_MODES?.PUBLIC ?? "publicroll";
-    await roll.toMessage(
-      {
-        speaker: ChatMessage.getSpeaker({ actor }),
-        flavor: `Heart wound: ${escapeHtml(actor.name)} rolls CON ${total} vs DC ${dc} - ${success ? "Success" : "Failure"}`
-      },
-      { rollMode: publicMode }
-    );
-    return { total, success };
-  }
-
-  function getConstitutionModifier(actor) {
-    const paths = [
-      "system.abilities.con.mod",
-      "system.abilities.con.modifier",
-      "system.abilities.con.bonus",
-      "system.attributes.con.mod",
-      "system.con.mod",
-      "system.conMod"
-    ];
-    for (const path of paths) {
-      const value = getProperty(actor, path);
-      if (Number.isFinite(Number(value))) return Number(value);
-    }
-
-    const scorePaths = [
-      "system.abilities.con.value",
-      "system.abilities.con.score",
-      "system.attributes.con.value",
-      "system.con.value"
-    ];
-    for (const path of scorePaths) {
-      const score = Number(getProperty(actor, path));
-      if (Number.isFinite(score)) return Math.floor((score - 10) / 2);
-    }
-    return 0;
-  }
-
-  function getProperty(object, path) {
-    const utility = globalThis.foundry?.utils?.getProperty;
-    if (typeof utility === "function") return utility(object, path);
-    return String(path).split(".").reduce((value, key) => value?.[key], object);
+    if (outcome?.fatal) await markActorDead(actor);
   }
 
   async function applyConfiguredStatus(actor, preferredId) {
@@ -675,9 +603,6 @@ import {
     if (outcome.durationFormula && Number(wound?.durationValue) > 0) {
       details += ` Rolled ${wound.durationValue} ${outcome.durationUnit}.`;
     }
-    if (outcome.save && Number.isFinite(Number(wound?.saveTotal))) {
-      details += ` Save ${wound.saveTotal}: ${wound.saveSuccess ? "success" : "failure"}.`;
-    }
     return details;
   }
 
@@ -789,6 +714,8 @@ import {
       mod.api.wounds = {
         locations: LOCATIONS.map(location => ({ ...location })),
         statuses: globalThis.foundry?.utils?.deepClone?.(STATUSES) ?? STATUSES.map(status => ({ ...status })),
+        rollTable: globalThis.foundry?.utils?.deepClone?.(WOUND_ROLL_TABLE) ?? JSON.parse(JSON.stringify(WOUND_ROLL_TABLE)),
+        getRollOutcome: woundRoll => getWoundResultForRoll(woundRoll),
         getOutcome: (location, severityRoll) => getWoundOutcome(LOCATION_ALIASES[location] ?? location, severityRoll),
         get: actor => isPlayerActor(actor) ? normalizeData(actor.getFlag(MODULE_ID, FLAG_KEY)) : null,
         getPenaltyChanges: actor => isPlayerActor(actor)

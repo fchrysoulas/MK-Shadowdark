@@ -1,0 +1,117 @@
+<section class="mk-land-battle">
+  <header class="mk-lb-header">
+    <div><small>{{sceneName}}</small><h2>{{battleTitle}}</h2></div>
+    <div class="mk-lb-forces">{{#each forces}}<span class="is-{{side}}">{{label}} <strong>{{count}}</strong></span>{{/each}}</div>
+    <strong class="mk-lb-round">{{labels.round}} {{board.round}}</strong>
+    {{#if canEdit}}<button type="button" data-battle-action="nextRound"><i class="fas fa-forward-step" aria-hidden="true"></i> {{labels.nextRound}}</button>{{/if}}
+  </header>
+  <div class="mk-lb-workspace">
+    <div class="mk-lb-field">
+      <p class="mk-lb-hint">{{#if painting}}{{labels.terrainHint}}{{else}}{{#if canEdit}}{{labels.hint}}{{else}}{{labels.observer}}{{/if}}{{/if}}</p>
+      <div class="mk-lb-map-scroll" role="region" aria-label="{{labels.title}}" tabindex="0">
+        <div class="mk-lb-map-stage{{#if painting}} is-painting{{/if}}" style="width: {{layout.viewWidth}}px; height: {{layout.viewHeight}}px; --mk-lb-unit-scale: {{layout.unitScale}}; --mk-lb-token-scale: {{miniatureScale}}; --mk-lb-terrain-headroom: {{layout.headroom}}px; --mk-lb-hex-width: {{layout.hexWidth}}px; --mk-lb-hex-height: {{layout.hexHeight}}px;">
+        <div class="mk-lb-map" style="width: {{layout.width}}px; height: {{layout.height}}px; transform: {{layout.transform}};">
+          {{#each cells}}
+          <div class="mk-lb-cell" style="left: {{left}}px; top: {{top}}px; z-index: {{depth}};">
+          {{#if terrain.img}}<img class="mk-lb-terrain-art is-{{terrain.layout}}" src="{{terrain.img}}" alt="" draggable="false">{{/if}}
+          <div class="mk-lb-hex{{#if terrain.img}} has-terrain{{/if}}{{#if unit}} is-{{unit.side}} is-{{unit.status}}{{#if unit.selected}} is-selected{{/if}}{{#if unit.defeated}} is-defeated{{/if}}{{/if}}" data-column="{{column}}" data-row="{{row}}" {{#if unit}}data-unit-id="{{unit.id}}" draggable="{{../canMove}}"{{/if}} {{#if interactive}}role="button" tabindex="0" aria-pressed="{{#if unit.selected}}true{{else}}false{{/if}}"{{else}}role="img"{{/if}} title="{{label}}" aria-label="{{label}}">
+            {{#if terrain.img}}<svg class="mk-lb-hex-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="50,0 100,25 100,75 50,100 0,75 0,25" vector-effect="non-scaling-stroke"/></svg>{{/if}}
+            <span class="mk-lb-coordinate">{{coordinate}}</span>
+          </div>
+          </div>
+          {{/each}}
+        </div>
+        <div class="mk-lb-miniatures" aria-hidden="true">
+          {{#each miniatures}}
+          <div class="mk-lb-miniature is-{{side}} is-{{status}}{{#if selected}} is-selected{{/if}}{{#if defeated}} is-defeated{{/if}}" data-unit-id="{{id}}" draggable="{{../canMove}}" style="left: {{left}}px; top: {{top}}px; --mk-lb-depth: {{depth}};" title="{{name}} ({{hp}}/{{maxHp}} HP, {{sideLabel}}, {{statusLabel}})">
+            <img src="{{img}}" alt="" draggable="false">
+            <div class="mk-lb-unit-label"><span class="mk-lb-unit-name">{{name}}</span><span class="mk-lb-unit-hp">{{hp}}/{{maxHp}} <span class="mk-lb-unit-state">{{statusLabel}}</span></span><span class="mk-lb-hp-track"><span style="width: {{hpPercent}}%;"></span></span></div>
+          </div>
+          {{/each}}
+        </div>
+        </div>
+      </div>
+      <div class="mk-lb-field-footer"><span><i class="fas fa-shield-halved" aria-hidden="true"></i> {{labels.boardOnly}}</span></div>
+    </div>
+    <aside class="mk-lb-sidebar">
+      {{#if canEdit}}
+      <details class="mk-lb-card mk-lb-setup" data-battle-panel="setup" {{#if setupOpen}}open{{/if}}>
+        <summary><i class="fas fa-sliders" aria-hidden="true"></i> {{labels.setup}}</summary>
+        <form data-battle-form="setup">
+          <label>{{labels.battleName}}<input name="name" value="{{board.name}}" maxlength="160" placeholder="{{sceneName}}"></label>
+          <div class="mk-lb-two-columns"><label>{{labels.columns}}<input name="columns" type="number" min="4" max="24" step="1" value="{{board.columns}}" required></label><label>{{labels.rows}}<input name="rows" type="number" min="4" max="24" step="1" value="{{board.rows}}" required></label></div>
+          <label>{{labels.hexSize}}<input name="hexSize" type="number" min="{{hexSizeLimits.min}}" max="{{hexSizeLimits.max}}" step="1" value="{{board.hexSize}}" aria-describedby="{{rootId}}-hex-size-hint" required></label>
+          <small id="{{rootId}}-hex-size-hint">{{labels.hexSizeHint}}</small>
+          <label>{{labels.terrainAngle}}<input name="terrainAngle" type="number" min="{{terrainAngleLimits.min}}" max="{{terrainAngleLimits.max}}" step="1" value="{{board.terrainAngle}}" aria-describedby="{{rootId}}-terrain-angle-hint" required></label>
+          <small id="{{rootId}}-terrain-angle-hint">{{labels.terrainAngleHint}}</small>
+          <label>{{labels.tokenScale}}<input name="tokenScale" type="number" min="{{tokenScaleLimits.min}}" max="{{tokenScaleLimits.max}}" step="1" value="{{board.tokenScale}}" aria-describedby="{{rootId}}-token-scale-hint" required></label>
+          <small id="{{rootId}}-token-scale-hint">{{labels.tokenScaleHint}}</small>
+          <button type="submit">{{labels.save}}</button>
+        </form>
+      </details>
+      <details class="mk-lb-card mk-lb-terrain-setup" data-battle-panel="terrain" {{#if terrainOpen}}open{{/if}}>
+        <summary><i class="fas fa-mountain-sun" aria-hidden="true"></i> {{labels.terrainTitle}}</summary>
+        <p>{{labels.terrainHint}}</p>
+        <form data-battle-form="terrain-brush">
+          <label>{{labels.terrainPreset}}<select name="terrainPreset">{{#each terrainPresets}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+          <label>{{labels.terrainType}}<select name="terrainType">{{#each terrainTypes}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+          <label>{{labels.terrainImage}}<span class="mk-lb-texture-picker"><input name="terrainImage" value="{{terrainBrush.img}}" maxlength="2048"><button type="button" data-battle-action="terrain-browse" title="{{labels.browseTexture}}" aria-label="{{labels.browseTexture}}"><i class="fas fa-folder-open" aria-hidden="true"></i></button></span></label>
+          <label>{{labels.terrainLayout}}<select name="terrainLayout">{{#each terrainLayouts}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+          {{#if terrainBrush.img}}<div class="mk-lb-texture-preview"><img src="{{terrainBrush.img}}" alt="{{labels.terrainImage}}" draggable="false"></div>{{/if}}
+          <div class="mk-lb-terrain-actions"><button type="submit" aria-pressed="{{#if painting}}{{#unless terrainErasing}}true{{else}}false{{/unless}}{{else}}false{{/if}}">{{labels.paintTiles}}</button><button type="button" data-battle-action="terrain-erase" aria-pressed="{{#if terrainErasing}}true{{else}}false{{/if}}">{{labels.eraseTiles}}</button></div>
+          <button type="button" data-battle-action="terrain-fill">{{labels.fillTerrain}}</button>
+          {{#if painting}}<button type="button" data-battle-action="terrain-done">{{labels.donePainting}}</button>{{/if}}
+        </form>
+      </details>
+      <label class="mk-lb-side-picker">{{labels.deploySide}}<select name="deploySide">{{#each sides}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+      {{/if}}
+      <section class="mk-lb-card mk-lb-reserves" aria-label="{{labels.reserves}}">
+        <h3>{{labels.reserves}} <span>{{reserves.length}}</span></h3>
+        {{#if canEdit}}<p>{{labels.reserveHint}}</p>{{/if}}
+        <div class="mk-lb-reserve-list">
+          {{#each reserves}}
+          <div class="mk-lb-reserve is-{{side}} is-{{status}}{{#if selected}} is-selected{{/if}}{{#if defeated}} is-defeated{{/if}}" data-unit-id="{{id}}" draggable="{{../canMove}}" role="button" tabindex="0" aria-pressed="{{#if selected}}true{{else}}false{{/if}}">
+            <img src="{{img}}" alt="" draggable="false"><span><strong>{{name}}</strong><small>{{sideLabel}} &middot; {{hp}}/{{maxHp}} HP &middot; {{statusLabel}}</small></span>
+          </div>
+          {{else}}<small>{{labels.noUnits}}</small>{{/each}}
+        </div>
+      </section>
+      <section class="mk-lb-card mk-lb-inspector">
+        <h3>{{labels.unit}}</h3>
+        {{#if selected}}
+        <div class="mk-lb-selected-heading is-{{selected.side}}"><img src="{{selected.img}}" alt="" draggable="false"><div><strong>{{selected.name}}</strong><small>{{selected.sideLabel}} &middot; {{selected.statusLabel}}</small></div></div>
+        {{#if canEdit}}
+        <form data-battle-form="unit" data-unit-id="{{selected.id}}">
+          <label>{{labels.name}}<input name="name" value="{{selected.name}}" maxlength="160" required></label>
+          <div class="mk-lb-two-columns"><label>{{labels.hp}}<input name="hp" type="number" min="0" max="99999" value="{{selected.hp}}" required></label><label>{{labels.maxHp}}<input name="maxHp" type="number" min="1" max="99999" value="{{selected.maxHp}}" required></label></div>
+          <div class="mk-lb-two-columns"><label>{{labels.ac}}<input name="ac" type="number" min="0" max="99999" value="{{selected.ac}}" required></label><label>{{labels.level}}<input name="level" type="number" min="0" max="99999" value="{{selected.level}}" required></label></div>
+          <div class="mk-lb-two-columns"><label>{{labels.deploySide}}<select name="side">{{#each selectedSides}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label><label>{{labels.status}}<select name="status">{{#each statuses}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label></div>
+          <label>{{labels.notes}}<textarea name="notes" rows="2" maxlength="1000">{{selected.notes}}</textarea></label>
+          <button type="submit">{{labels.save}}</button>
+        </form>
+        <div class="mk-lb-unit-actions"><button type="button" data-battle-action="sheet">{{labels.openSheet}}</button>{{#if selected.position}}<button type="button" data-battle-action="reserve">{{labels.toReserve}}</button>{{/if}}<button type="button" data-battle-action="remove" title="{{labels.remove}}" aria-label="{{labels.remove}}"><i class="fas fa-trash" aria-hidden="true"></i></button></div>
+        {{else}}
+        <dl class="mk-lb-stats"><dt>{{labels.hp}}</dt><dd>{{selected.hp}}/{{selected.maxHp}}</dd><dt>{{labels.ac}}</dt><dd>{{selected.ac}}</dd><dt>{{labels.level}}</dt><dd>{{selected.level}}</dd></dl>
+        <p>{{selected.notes}}</p>
+        <div class="mk-lb-unit-actions"><button type="button" data-battle-action="sheet">{{labels.openSheet}}</button></div>
+        {{/if}}
+        {{else}}<p>{{labels.selectHint}}</p>{{/if}}
+      </section>
+      {{#if canEdit}}{{#if selected}}
+      <section class="mk-lb-card mk-lb-resolution">
+        <h3>{{labels.resolution}}</h3><p>{{labels.resolutionHint}}</p>
+        {{#if targets.length}}
+        <form data-battle-form="result" data-unit-id="{{selected.id}}">
+          <input type="hidden" name="round" value="{{board.round}}">
+          <label>{{labels.target}}<select name="targetId" required>{{#each targets}}<option value="{{id}}">{{name}} ({{hp}} HP, {{distanceLabel}})</option>{{/each}}</select></label>
+          <div class="mk-lb-two-columns"><label>{{labels.damage}}<input name="damage" type="number" min="0" max="99999" value="0" required></label><label>{{labels.targetStatus}}<select name="targetStatus">{{#each targetStatuses}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label></div>
+          <label>{{labels.resultNote}}<textarea name="note" rows="2" maxlength="1000"></textarea></label>
+          <button type="submit">{{labels.recordResult}}</button>
+        </form>
+        {{else}}<small>{{labels.noTargets}}</small>{{/if}}
+      </section>
+      {{/if}}{{/if}}
+      <details class="mk-lb-card mk-lb-log" data-battle-panel="log" {{#if logOpen}}open{{/if}}><summary>{{labels.battleLog}}</summary><ol>{{#each log}}<li><small>{{../labels.round}} {{round}}</small><span>{{text}}</span>{{#if note}}<p>{{note}}</p>{{/if}}</li>{{else}}<li>{{labels.emptyLog}}</li>{{/each}}</ol></details>
+    </aside>
+  </div>
+</section>

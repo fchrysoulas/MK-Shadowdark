@@ -137,9 +137,9 @@ test("the menu shows available Party Treasure and enables affordable starred che
   const f = fixture({ asPlayer: true });
   f.group.name = "Party <One>";
   const html = buildDowntimeMenu(f.actor, { hitDie: 6, casterAbility: "wis" });
-  assert.match(html, /Party Treasure — Party &lt;One&gt;: 100 gp/);
+  assert.match(html, /Party Treasure \(Party &lt;One&gt;\): 100 gp/);
   assert.match(html, /value="skills-int-learn" required>/);
-  assert.match(html, /Party Treasure — Party &lt;One&gt;/);
+  assert.match(html, /Party Treasure \(Party &lt;One&gt;\)/);
   assert.doesNotMatch(html, /name="partyGroup"/);
 });
 

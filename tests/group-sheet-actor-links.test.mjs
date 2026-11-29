@@ -633,8 +633,8 @@ test("unavailable bastions do not falsely mark warbands as following or expose h
   assert.equal(mk.warbands.hasUnavailableBastions, true);
   assert.deepEqual(mk.warbands.counts, { following: 0, boat: 1, bastion: 0, unknown: 2 });
   assert.equal(mk.warbands.entries[1].deployments[0].label, "Boat: Unavailable boat");
-  assert.equal(mk.warbands.entries[2].levelLabel, "—");
-  assert.equal(mk.warbands.entries[2].acLabel, "—");
+  assert.equal(mk.warbands.entries[2].levelLabel, "-");
+  assert.equal(mk.warbands.entries[2].acLabel, "-");
   assert.equal(mk.warbands.entries[2].hp.known, false);
   assert.ok(mk.warbands.entries.filter(entry => entry.uuid !== "Actor.sailors").every(entry => entry.deployments[0].kind === "unknown"));
   assert.equal(f.saves.length, 0);
@@ -659,15 +659,15 @@ test("boat assignments normalize old flags, quantities and missing boats without
     {
       actorUuid: "Actor.boat", captainName: "Captain Ash",
       crew: [{ actorUuid: "Actor.sailor", quantity: 2 }],
-      warbands: [{ actorUuid: "Actor.warband", quantity: 1 }, { actorUuid: "Actor.other", quantity: 1 }],
+      warbands: [{ actorUuid: "Actor.warband", quantity: 1 }, { actorUuid: "Actor.other", quantity: 1 }], passengers: [],
     },
-    { actorUuid: "Actor.second", captainName: "", crew: [], warbands: [] },
+    { actorUuid: "Actor.second", captainName: "", crew: [], warbands: [], passengers: [] },
   ]);
   assert.equal(getBoatCrewSlots(data.boatAssignments[0]), 42);
   assert.deepEqual(getGroupData({ getFlag: () => data }), data);
   assert.deepEqual(f.actor.getFlag(), initial);
   assert.deepEqual(getGroupData({ getFlag: () => ({ boats: ["Actor.legacy"], boatAssignments: "bad" }) }).boatAssignments, [
-    { actorUuid: "Actor.legacy", captainName: "", crew: [], warbands: [] },
+    { actorUuid: "Actor.legacy", captainName: "", crew: [], warbands: [], passengers: [] },
   ]);
 });
 
@@ -691,6 +691,29 @@ test("NPC and token drops assign crew and warbands to the boat instead of linkin
   assert.equal(f.saves.length, 2);
 });
 
+test("legacy ships count ten passengers separately from sailors and warriors and halve movement below minimum crew", async () => {
+  const f = setup({ boats: ["Actor.vessel"] });
+  const vessel = f.linkedActor("vessel");
+  vessel.system.attributes.hp.max = 44;
+  vessel.system.move = "30 ft";
+  await f.sheet._addBoatAssignment(vessel.uuid, "crew", f.linkedActor("sailor"));
+  await f.sheet._addBoatAssignment(vessel.uuid, "warbands", f.linkedActor("warriors"));
+  for (let i = 0; i < 11; i++) {
+    const traveler = f.linkedActor(`traveler${i}`, "Player");
+    assert.equal(await f.sheet._addBoatAssignment(vessel.uuid, "passengers", traveler), i < 10);
+  }
+  const card = async () => (await f.sheet._buildGroupActorLinks(getGroupData(f.actor), "boats"))[0];
+  let ship = await card();
+  assert.equal(ship.assignmentSections[2].entries.length, 10);
+  assert.equal(ship.crewSlotsUsed, 21);
+  assert.equal(ship.minimumCrew, 22);
+  assert.equal(ship.effectiveSpeed, "15 ft");
+  await f.sheet._onChangeBoat(f.boatEvent({ boatUuid: vessel.uuid, uuid: "Actor.sailor", field: "quantity", value: "2" }));
+  ship = await card();
+  assert.equal(ship.shortCrew, false);
+  assert.equal(ship.effectiveSpeed, "30 ft");
+});
+
 test("captain and assignment quantities persist per boat and opening or unassigning preserves the NPC", async () => {
   const f = setup({ boats: ["Actor.boat", "Actor.second"], bastions: ["Actor.keep"] });
   f.linkedActor("boat");
@@ -704,7 +727,7 @@ test("captain and assignment quantities persist per boat and opening or unassign
   let data = getGroupData(f.actor);
   assert.equal(data.boatAssignments[0].captainName, "Captain Ash");
   assert.equal(getBoatCrewSlots(data.boatAssignments[0]), 47);
-  assert.deepEqual(data.boatAssignments[1], { actorUuid: "Actor.second", captainName: "", crew: [], warbands: [] });
+  assert.deepEqual(data.boatAssignments[1], { actorUuid: "Actor.second", captainName: "", crew: [], warbands: [], passengers: [] });
   assert.deepEqual(data.bastions, ["Actor.keep"]);
   await f.sheet._onOpenBoatAssignment(f.boatEvent());
   assert.equal(sailor.sheet.opens, 1);

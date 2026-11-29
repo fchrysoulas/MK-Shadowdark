@@ -138,7 +138,7 @@ function warnInvalidEvent(validation) {
   globalThis.ui?.notifications?.warn?.(localize(validation.error, validation));
 }
 
-function buildCarousingReport(validated, results) {
+function buildCarousingReport(validated, results, status = "pending") {
   return `<div class="mk-dtp-result mk-carousing-result">
     <strong class="mk-dtp-result-title">Carousing*</strong>
     <p>${escapeHtml(validated.location.name)} · ${validated.cost} gp · ${validated.days} ${escapeHtml(localize("dayUnit"))}</p>
@@ -150,9 +150,34 @@ function buildCarousingReport(validated, results) {
       <p class="mk-dtp-result-cost">${escapeHtml(localize("cost", { dtp: outcome.dtp, gold: contribution }))}</p>
     </section>`).join("")}
     <p class="mk-dtp-note">${escapeHtml(localize("consequences"))}</p>
-    <p class="mk-carousing-status">${escapeHtml(localize("pending"))}</p>
+    <p class="mk-carousing-status">${escapeHtml(localize(status))}</p>
   </div>`;
 }
+
+// A receipt is written in the same Actor update as its XP, costs, and luck.
+// It can confirm that write even if the GM disconnected before saving the chat checkpoint.
+function reviewDetails(message, data) {
+  const progress = data.progress ?? {
+    confirmedActors: data.status === "timePending" ? data.results.map(result => result.actorId) : [],
+    time: data.status === "pending" ? "timeNotStarted" : "timeCheck"
+  };
+  const confirmed = new Set(progress.confirmedActors);
+  const rows = data.results.map(({ actorId, actorName }) => {
+    const actor = game.actors.get(actorId);
+    const applied = confirmed.has(actorId) || (message.id && actor?.getFlag?.(MODULE_ID, "lastCarousingEvent") === message.id);
+    return `<li>${escapeHtml(actorName ?? actor?.name ?? actorId)}: ${escapeHtml(localize(applied ? "resourcesConfirmed" : "resourcesCheck"))}</li>`;
+  });
+  return `<ul>${rows.join("")}<li>${escapeHtml(localize(progress.time))}</li></ul>`;
+}
+
+function renderCarousingReview(message, html) {
+  const data = message.flags?.[MODULE_ID]?.carousing;
+  if (!game.user?.isGM || !Array.isArray(data?.results) || data.status === "complete") return;
+  const root = html?.[0] ?? html;
+  const status = root?.querySelector?.(".mk-carousing-status");
+  if (status && !status.nextElementSibling) status.insertAdjacentHTML("afterend", reviewDetails(message, data));
+}
+for (const hook of ["renderChatMessageHTML", "renderChatMessage"]) globalThis.Hooks?.on?.(hook, renderCarousingReview);
 
 function getCarousingUpdate({ actor, contribution, outcome }) {
   const update = {
@@ -181,6 +206,9 @@ async function performCarousing(event, { confirmed = false } = {}) {
   }
   eventInProgress = true;
   let message;
+  let results;
+  let current;
+  const progress = { confirmedActors: [], time: "timeNotStarted" };
   try {
     const formula = `1d8 + ${validated.bonus} + ${validated.location.brewery}`;
     const rollers = validated.mode === "group" ? [validated.roller] : validated.participants;
@@ -191,13 +219,13 @@ async function performCarousing(event, { confirmed = false } = {}) {
       rolls.push(roll);
     }
     // Recheck every participant and the hosting upgrades after async dice evaluation.
-    const current = validateCarousingEvent(event);
+    current = validateCarousingEvent(event);
     if (current.error) { warnInvalidEvent(current); return false; }
     if (current.location.brewery !== validated.location.brewery) {
       warnInvalidEvent({ error: "invalid" });
       return false;
     }
-    const results = current.participants.map((participant, index) => {
+    results = current.participants.map((participant, index) => {
       const roll = rolls[validated.mode === "group" ? 0 : index];
       return { ...participant, roll, outcome: getCarousingOutcome(roll.total) };
     });
@@ -206,31 +234,45 @@ async function performCarousing(event, { confirmed = false } = {}) {
       speaker: globalThis.ChatMessage.getSpeaker?.({ actor: (validated.roller ?? validated.participants[0]).actor }),
       content: report, rolls,
       flags: { [MODULE_ID]: { carousing: {
-        status: "pending", location: current.location, cost: current.cost, days: current.days,
+        status: "pending", progress: structuredClone(progress), location: current.location, cost: current.cost, days: current.days,
         bonus: current.bonus, mode: current.mode, rollerId: current.roller?.actor.id ?? null,
         results: results.map(({ actor, contribution, roll, outcome }) => ({
-          actorId: actor.id, contribution, total: roll.total, result: outcome.result, xp: outcome.xp,
+          actorId: actor.id, actorName: actor.name, contribution, total: roll.total, result: outcome.result, xp: outcome.xp,
           dtp: outcome.dtp, itemRange: outcome.itemRange ?? null
         }))
       } } }
     });
     if (!message?.update) throw new Error("Carousing report was not saved");
     // Save the rolled outcomes before applying any costs, so a failed update remains reviewable.
-    const saved = await globalThis.Actor.updateDocuments(results.map(getCarousingUpdate));
-    if (saved?.length !== results.length) throw new Error("Not all carousing participants were updated");
-    await message.update({ [`flags.${MODULE_ID}.carousing.status`]: "timePending" });
+    const saved = await globalThis.Actor.updateDocuments(results.map(result => ({
+      ...getCarousingUpdate(result), [`flags.${MODULE_ID}.lastCarousingEvent`]: message.id
+    })));
+    progress.confirmedActors = (saved ?? []).map(actor => actor.id);
+    if (!results.every(({ actor }) => progress.confirmedActors.includes(actor.id))) throw new Error("Not all carousing participants were updated");
+    await message.update({
+      [`flags.${MODULE_ID}.carousing.status`]: "timePending",
+      [`flags.${MODULE_ID}.carousing.progress`]: { ...progress, time: "timeCheck" }
+    });
+    progress.time = "timeCheck";
     await globalThis.game.time.advance(current.seconds);
+    progress.time = "timeConfirmed";
     await message.update({
       [`flags.${MODULE_ID}.carousing.status`]: "complete",
-      content: report.replace(escapeHtml(localize("pending")), escapeHtml(localize("complete")))
+      [`flags.${MODULE_ID}.carousing.progress`]: progress,
+      content: buildCarousingReport(current, results, "complete")
     });
     return true;
   } catch (error) {
     if (message?.update) {
       try {
+        for (const { actor } of results) {
+          if (message.id && actor.getFlag?.(MODULE_ID, "lastCarousingEvent") === message.id && !progress.confirmedActors.includes(actor.id))
+            progress.confirmedActors.push(actor.id);
+        }
         await message.update({
           [`flags.${MODULE_ID}.carousing.status`]: "needsReview",
-          content: `${message.content ?? ""}<p>${escapeHtml(localize("review"))}</p>`
+          [`flags.${MODULE_ID}.carousing.progress`]: progress,
+          content: buildCarousingReport(current, results, "review")
         });
       } catch { /* Preserve the original failure and its already saved dice. */ }
     }
@@ -276,5 +318,5 @@ async function openCarousingMenu(actor) {
 
 export {
   buildCarousingMenu, buildCarousingTable, canRunCarousing, getCarousingLocation,
-  getCarousingUpdate, openCarousingMenu, performCarousing, readCarousingForm, validateCarousingEvent
+  getCarousingUpdate, openCarousingMenu, performCarousing, readCarousingForm, renderCarousingReview, validateCarousingEvent
 };

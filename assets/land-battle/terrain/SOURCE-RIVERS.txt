@@ -1,0 +1,44 @@
+Hex Rivers, Coasts, Seas: Painted 2D Terrain
+
+2D art assets by David Baumgart
+
+email: dgbaumgart@gmail.com
+webpage: dgbaumgart.com
+bluesky: dgbaumgart.bsky.social
+
+Last Update: v1.0.1 on 16 July 2021
+
+Description:
+This is a set of lovingly hand-painted 2D terrain hex tiles of rivers, coastlines, and sea variations suitable for an overworld, RPG, strategy game, or boardgame-like visuals.
+
+In this set you will find:
+- 2 new types of water tile x 4 variations each (lake, calm ocean) = 8 total
+- 12 water-themed feature tiles (bridges, islands, harbor, shipwreck)
+- 83 river tiles (including variations)
+- 6 river mouth sprites (to connect rivers to seas over coasts)
+- 126 coast tiles (including coast variations)
+- 3 new "below" tiles for underwater/land transitions under coastlines
+- all tiles are painted at 256x384 pixels so that trees, hills, and mountains can overlap the tiles behind
+- also includes 42 non-tile decor sprites (lakes, bridges, docks, islands, ships, etc.)
+
+Usage:
+These hex-format terrain tiles are intended to be drawn so that tiles in rows lower on the screen are drawn overtop of tiles in rows higher on the screen. This will ensure that trees, hills, and mountains will appear to stand out.
+
+***
+
+Common questions & answers to them:
+
+Q. Something is drawn badly or there's a hole in a sprite or something is misnamed!
+A. Please email me and I will fix it! I want these assets to be as perfect as possible, and I do make mistakes. Rest assured that mistakes drive me as crazy as they do you, so I'll take care of them quickly.
+
+Q. Can I have these at a higher resolution?
+A. What you're getting is the resolution I painted them at. You might be able to use one of those clever upscaling programs keyed toward digital paintings to upscale the tiles with good results.
+
+***
+
+Changelog:
+1.0:
+	- First Release
+1.0.1:
+	- Fix for some misaligned river tiles
+	- Added larger versions of decor ship and shipwreck

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { transferStoredInventoryItem, discardStoredInventoryItem, handleStoredInventoryRequest } from "../scripts/libs/stored-inventory-service.js";
+import { depositGroupItem, transferStoredInventoryItem, discardStoredInventoryItem, handleStoredInventoryRequest } from "../scripts/libs/stored-inventory-service.js";
 import { queueStoredInventoryMutation } from "../scripts/libs/stored-inventory-queue.js";
 import { installStoredInventoryTransport } from "./helpers/stored-inventory-transport.mjs";
 
@@ -55,6 +55,19 @@ function fixture() {
   }
   return { ...transport, owner, second, actor, item, warnings };
 }
+
+test("an observer deposits three of five items once and cannot use a stranger's character", async () => {
+  const f = fixture();
+  const group = f.actor("party");
+  group.getFlag = (_scope, key) => key === "isGroup";
+  group.testUserPermission = (_user, permission) => permission === "OBSERVER";
+  const source = f.actor("hero", "Player", [f.owner.id]);
+  const stack = f.item(source, "torch", 5);
+  assert.equal(await f.runAs(f.second, () => depositGroupItem(group, stack, 3, 5)), null);
+  await Promise.all([depositGroupItem(group, stack, 3, 5), depositGroupItem(group, stack, 3, 5)]);
+  assert.equal(stack.system.quantity, 2);
+  assert.deepEqual(Array.from(group.items, item => item.system.quantity), [3]);
+});
 
 test("two clients withdrawing the same Vault item create exactly one destination copy", async () => {
   const f = fixture();

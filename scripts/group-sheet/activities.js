@@ -410,14 +410,14 @@ function normalizeBoatAssignments(value, boatUuids) {
       actorUuid,
       captainName: typeof record.captainName === "string" ? record.captainName.trim() : "",
     };
-    for (const kind of ["crew", "warbands"]) {
+    for (const kind of ["crew", "warbands", "passengers"]) {
       const seen = new Set([actorUuid]);
       assignment[kind] = (Array.isArray(record[kind]) ? record[kind] : []).flatMap(entry => {
         const uuid = typeof entry?.actorUuid === "string" ? entry.actorUuid.trim() : "";
         if (!uuid || seen.has(uuid)) return [];
         seen.add(uuid);
         const quantity = Number(entry.quantity);
-        return [{ actorUuid: uuid, quantity: Number.isFinite(quantity) ? Math.max(1, Math.floor(quantity)) : 1 }];
+        return [{ actorUuid: uuid, quantity: kind !== "passengers" && Number.isFinite(quantity) ? Math.max(1, Math.floor(quantity)) : 1 }];
       });
     }
     return assignment;
@@ -646,6 +646,7 @@ export {
   buildTravelPromptPayload,
   getGroupData,
   getBoatCrewSlots,
+  normalizeBoatAssignments,
   normalizeCompanions,
   getActivityName,
   setActivityMember,

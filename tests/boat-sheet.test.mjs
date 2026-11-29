@@ -20,9 +20,11 @@ class Field { constructor(...args) { this.args = args; } }
 let confirmCargo;
 let cargoMenu;
 globalThis.foundry = {
+  utils: { escapeHTML: text => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") },
   appv1: { sheets: { ActorSheet: NativeSheet } }, abstract: { TypeDataModel: class {} },
   data: { fields: Object.fromEntries(["NumberField", "SchemaField", "StringField", "ArrayField", "HTMLField"].map(name => [name, Field])) },
-  applications: { api: { DialogV2: { confirm: options => confirmCargo(options) } }, ux: { ContextMenu: class {
+  applications: { handlebars: { renderTemplate: async (path, context) => JSON.stringify({ path, context }) },
+    api: { DialogV2: { confirm: options => confirmCargo(options) } }, ux: { ContextMenu: class {
     constructor(root, selector, entries, options) { cargoMenu = { root, selector, entries, options, instance: this }; }
     _setPosition() {}
   }, TextEditor: { implementation: {
@@ -86,7 +88,7 @@ function fixture() {
       },
       async createEmbeddedDocuments(type, data) {
         assert.equal(type, "Item");
-        return data.map(raw => item(this, `loaded-${++nextId}`, raw.system.quantity, raw.system.slots?.slots_used, raw.name, {
+        return data.map(raw => item(this, `loaded-${++nextId}`, raw.system?.quantity, raw.system?.slots?.slots_used, raw.name, {
           type: raw.type, system: raw.system,
         }));
       },
@@ -119,7 +121,7 @@ function fixture() {
     documents.set(value.uuid, value);
     return value;
   }
-  function event({ uuid, itemId, value, data, quantity, sourceQuantity } = {}) {
+  function event({ uuid, itemId, itemType, value, data, quantity, sourceQuantity } = {}) {
     const item = Array.from(documents.values()).find(doc => doc.documentName === "Item" && doc.id === itemId);
     const card = { dataset: { cargoItemId: itemId,
       itemQuantity: quantity ?? Math.min(item?.system.quantity ?? 1, item?.system.slots?.per_slot ?? 1),
@@ -127,8 +129,9 @@ function fixture() {
     } };
     return {
       preventDefault() {}, data,
-      currentTarget: { value, closest: selector => selector === "[data-crew-uuid]"
-        ? { dataset: { crewUuid: uuid } } : card },
+      currentTarget: { value, dataset: { itemType }, closest: selector => selector === "[data-crew-uuid]"
+        ? { dataset: { crewUuid: uuid } } : selector === "[data-boat-item-id]"
+          ? { dataset: { boatItemId: itemId } } : card },
     };
   }
   const payload = (source, item, quantity = Math.min(item.system.quantity, item.system.slots?.per_slot ?? 1), sourceQuantity = item.system.quantity) => ({ type: "Item", uuid: item.uuid, "mk-shadowdark": { cargoTransfer: {
@@ -145,7 +148,13 @@ test("Boat schema provides independent hull stats, capacities, crew links and ri
   assert.equal(registerBoatDataModel(), true);
   assert.equal(CONFIG.Actor.dataModels[BOAT_ACTOR_TYPE], BoatDataModel);
   const schema = BoatDataModel.defineSchema();
-  for (const key of ["attributes", "vesselType", "speed", "crewCapacity", "passengerCapacity", "cargoCapacity", "crew", "notes"]) assert.ok(schema[key]);
+  for (const key of ["attributes", "vesselType", "speed", "cost", "crewCapacity", "passengers", "cargoCapacity", "crew", "notes"]) assert.ok(schema[key]);
+  assert.equal(schema.repairCostPerHp, undefined);
+  assert.equal(schema.passengerCapacity, undefined);
+  assert.equal(new BoatDataModel().passengerCapacity, 10);
+  assert.equal(schema.cost.args[0].initial, 0);
+  assert.equal(schema.cost.args[0].min, 0);
+  assert.notEqual(schema.cost.args[0].integer, true);
   assert.equal(schema.crewCapacity.args[0].min, 0);
   assert.equal(schema.crew.args[0].args[0].actorUuid.args[0].blank, false);
   const manifest = JSON.parse(readFileSync(new URL("../module.json", import.meta.url), "utf8"));
@@ -206,9 +215,10 @@ test("crew links accept original Player/NPC actors and token drops, deduplicate,
   const sheet = new MKBoatSheet(boat);
   const hero = f.actor("captain", "Player");
   const sailor = f.actor("sailor", "NPC");
-  for (const linked of [hero, sailor, hero]) await sheet._onDrop(f.event({ data: { type: "Actor", uuid: linked.uuid } }));
+  const dropCrew = data => sheet._onDrop({ ...f.event({ data }), target: { closest: () => ({ dataset: { boatRoster: "crew" } }) } });
+  for (const linked of [hero, sailor, hero]) await dropCrew({ type: "Actor", uuid: linked.uuid });
   f.documents.set("Scene.harbor.Token.sailor", { documentName: "Token", actor: sailor });
-  await sheet._onDrop(f.event({ data: { type: "Token", uuid: "Scene.harbor.Token.sailor" } }));
+  await dropCrew({ type: "Token", uuid: "Scene.harbor.Token.sailor" });
   assert.deepEqual(getBoatCrew(boat).map(entry => entry.actorUuid), [hero.uuid, sailor.uuid]);
   const group = f.actor("group", "Player");
   group.getFlag = () => true;
@@ -269,6 +279,504 @@ test("editable hull stats validate integers, clamp HP after a maximum reduction,
   assert.equal(boat.system.speed, "Near (sailing)");
   for (const value of [-1, "bad", 1.5]) await sheet._updateObject({}, { "system.attributes.ac.value": value });
   assert.equal(boat.updates.length, 1);
+});
+
+test("ship costs accept fractional gp, reject invalid amounts and preserve hull, crew and inventory", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  f.item(boat);
+  boat.system.crew = [{ actorUuid: "Actor.captain", name: "Captain", role: "Captain" }];
+  const before = structuredClone(boat.system);
+  const sheet = new MKBoatSheet(boat);
+  await sheet._updateObject({}, { "system.cost": "2500.5" });
+  assert.equal(boat.system.cost, 2500.5);
+  assert.deepEqual(boat.system.attributes, before.attributes);
+  assert.deepEqual(boat.system.crew, before.crew);
+  assert.equal(boat.items.length, 1);
+  for (const value of [-1, "bad", Infinity, NaN]) await sheet._updateObject({}, { "system.cost": value });
+  assert.equal(boat.updates.length, 1);
+  assert.equal(f.warnings.length, 4);
+  await sheet._updateObject({}, { "system.cost": "0" });
+  assert.equal(boat.system.cost, 0);
+});
+
+function mockBoatDialog(t, dialog) {
+  const original = foundry.applications.api.DialogV2;
+  foundry.applications.api.DialogV2 = dialog;
+  t.after(() => { foundry.applications.api.DialogV2 = original; });
+}
+
+test("GM repairs floor ship cost per maximum hull HP before pricing each repair and reject stale quotes", async t => {
+  const f = fixture();
+  const boat = f.actor("ship");
+  boat.system.cost = 89.99;
+  boat.system.repairCostPerHp = 99; // Legacy stored rates do not affect quotes.
+  const sheet = new MKBoatSheet(boat);
+  let preview;
+  mockBoatDialog(t, {
+    prompt: async config => {
+      const input = { validity: { valid: true }, valueAsNumber: 3, addEventListener(_event, update) { update(); } };
+      const out = {};
+      config.render(null, { element: { querySelector: selector => selector === "[data-repair-price]" ? out : input } });
+      preview = out.textContent;
+      return config.ok.callback(null, { form: { elements: { hp: input } } });
+    }
+  });
+  assert.equal(await sheet._onRepairHull(), false);
+  game.user.isGM = true;
+  assert.equal((await sheet.getData()).mk.repairEstimate, "10 HP missing · 20 gp to repair");
+  assert.equal(await sheet._onRepairHull(), true);
+  assert.match(preview, /Repair cost: 6 gp/);
+  assert.deepEqual(boat.updates, [{ "system.attributes.hp.value": 23 }]);
+  foundry.applications.api.DialogV2.prompt = () => { boat.system.cost = 90; return 2; };
+  assert.equal(await sheet._onRepairHull(), false);
+  assert.equal(boat.system.attributes.hp.value, 23);
+  assert.equal((await sheet.getData()).mk.repairEstimate, "7 HP missing · 21 gp to repair");
+  boat.system.attributes.hp.max = 100;
+  assert.equal((await sheet.getData()).mk.repairEstimate, "77 HP missing · 0 gp to repair");
+  boat.system.attributes.hp = { value: 0, max: 0 };
+  assert.equal((await sheet.getData()).mk.repairEstimate, "");
+  assert.equal(await sheet._onRepairHull(), false);
+});
+
+test("passenger drops and roster moves preserve the actor and crew role and count each person once", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  boat.system.passengerCapacity = 1;
+  const sailor = f.actor("sailor", "NPC");
+  const sheet = new MKBoatSheet(boat);
+  const drop = roster => sheet._onDrop({ ...f.event({ data: { type: "Actor", uuid: sailor.uuid } }),
+    target: { closest: () => ({ dataset: { boatRoster: roster } }) } });
+  await drop("passengers");
+  await drop("passengers");
+  assert.equal((await sheet.getData()).mk.passengers.length, 1);
+  const move = f.event({ uuid: sailor.uuid });
+  move.currentTarget.closest = selector => ({ dataset: selector === "[data-crew-uuid]" ? { crewUuid: sailor.uuid } : { boatRoster: "passengers" } });
+  await sheet._onMoveAboard(move);
+  await sheet._onCrewRole(f.event({ uuid: sailor.uuid, value: "Pilot" }));
+  await drop("passengers");
+  assert.deepEqual(boat.system.crew, []);
+  assert.deepEqual(boat.system.passengers, [{ actorUuid: sailor.uuid, name: sailor.name, role: "Pilot" }]);
+  await sheet._onOpenCrew(move);
+  assert.equal(sailor.sheet.opens, 1);
+  await sheet._onRemoveCrew(move);
+  assert.equal(boat.system.passengers.length, 0);
+  await sheet._onUndoDisembark({ currentTarget: { dataset: { actorUuid: sailor.uuid } } });
+  assert.deepEqual(boat.system.passengers, [{ actorUuid: sailor.uuid, name: sailor.name, role: "Pilot" }]);
+  assert.equal(sailor.updates.length, 0);
+});
+
+test("Boat Effects separates conditions and Effect items from cargo and includes transferred active effects", async () => {
+  const f = fixture();
+  const boat = f.actor("ship");
+  const condition = f.item(boat, "listing", 1, 1, "Listing", { type: "Effect", system: { category: "condition" } });
+  const effect = f.item(boat, "ward", 1, 1, "Ward", { type: "Effect", system: { category: "effect" } });
+  const own = { uuid: "Actor.ship.ActiveEffect.direct", disabled: true };
+  const transferred = { uuid: effect.uuid + ".ActiveEffect.ward" };
+  boat.allApplicableEffects = function* () { yield own; yield transferred; yield { isSuppressed: true }; };
+  const predefined = { magical: { key: "magical", name: "Magical Attacks" } };
+  const creations = [];
+  game.shadowdark = { effects: {
+    getPredefinedEffectsList: async () => predefined,
+    createPredefinedEffect: (actor, key) => creations.push([actor, key]),
+  } };
+  const sheet = new MKBoatSheet(boat);
+  const data = await sheet.getData();
+  assert.deepEqual(data.effects.effect.items, [effect]);
+  assert.deepEqual(data.effects.condition.items, [condition]);
+  assert.deepEqual(data.activeEffects, [own, transferred]);
+  assert.deepEqual(data.predefinedEffects, predefined);
+  assert.deepEqual(data.mk.cargo.items, []);
+  const event = { target: { name: "predefinedEffects", value: "magical" } };
+  await sheet._onChangeInput(event);
+  sheet.isEditable = false;
+  await sheet._onChangeInput(event);
+  assert.deepEqual(creations, [[boat, "magical"]]);
+});
+
+test("dropping an Effect on a Boat copies it without moving stock and enforces the NPC round-duration rule", async () => {
+  const f = fixture();
+  const boat = f.actor("ship");
+  boat.system.cargoCapacity = 0;
+  const effect = f.item(null, "ward", 1, 5, "Ward", { type: "Effect", system: { category: "effect", duration: { type: "rounds" } } });
+  const sheet = new MKBoatSheet(boat);
+  const drop = () => sheet._onDrop(f.event({ data: { type: "Item", uuid: effect.uuid } }));
+  assert.equal(await drop(), false);
+  game.combat = {};
+  await drop();
+  const data = await sheet.getData();
+  assert.equal(data.effects.effect.items.length, 1);
+  assert.equal(data.mk.cargo.used, 0);
+  assert.equal(effect.system.quantity, 1);
+});
+
+test("Boat active-effect controls delegate to Shadowdark for the boat and recheck permission on click", async () => {
+  const f = fixture();
+  const boat = f.actor("ship");
+  const sheet = new MKBoatSheet(boat);
+  const calls = [];
+  game.shadowdark = { effects: { onManageActiveEffect: async (event, owner) => calls.push([event.currentTarget.dataset.action, owner]) } };
+  const handlers = new Map();
+  sheet._activateEffectControls({ find: selector => ({ on: (_event, handler) => handlers.set(selector, handler) }) });
+  const click = action => handlers.get(".effect-control")({ currentTarget: { dataset: { action } } });
+  const actions = ["create", "edit", "toggle", "toggle-situational", "delete"];
+  for (const action of actions) click(action);
+  sheet.isEditable = false;
+  click("delete");
+  assert.deepEqual(calls, actions.map(action => [action, boat]));
+  handlers.get("[data-action='hide-section']")();
+  assert.equal((await sheet.getData()).hiddenSections.activeEffects, false);
+});
+
+test("disembark undo restores the original position and role and respects reboarding and ownership", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  const sheet = new MKBoatSheet(boat);
+  const people = ["Alice", "Pilot", "Zed"].map(name => ({ actorUuid: f.actor(name, "Player").uuid, name, role: name }));
+  boat.system.crew = [...people];
+  const uuid = people[1].actorUuid;
+  const remove = () => sheet._onRemoveCrew(f.event({ uuid }));
+  const undo = () => sheet._onUndoDisembark({ currentTarget: { dataset: { actorUuid: uuid } } });
+  await remove();
+  assert.deepEqual((await sheet.getData()).mk.lastDisembarked, people[1]);
+  sheet.isEditable = false;
+  assert.equal(await undo(), false);
+  sheet.isEditable = true;
+  assert.equal(await undo(), true);
+  assert.deepEqual(boat.system.crew, people);
+  assert.equal(await undo(), false);
+  await remove();
+  await sheet._placeAboard(uuid, "Pilot", "passengers");
+  assert.equal((await sheet.getData()).mk.lastDisembarked, null);
+  assert.equal(await undo(), false);
+  assert.equal(boat.system.passengers.length, 1);
+});
+
+test("Overview counts everyone aboard and carries only expanded details into the next render", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  const sheet = new MKBoatSheet(boat);
+  const people = ["A", "B", "C"].map(name => ({ actorUuid: f.actor(name, "Player").uuid, name }));
+  boat.system.crew = [people[0]];
+  boat.system.passengers = people.slice(1);
+  f.item(boat, "port", 1, 0, "Port", { type: "NPC Attack" });
+  f.item(boat, "stern", 1, 0, "Stern", { type: "NPC Attack" });
+  sheet.form = { querySelectorAll(selector) {
+    assert.equal(selector, "details[data-boat-detail][open]");
+    return ["item-stern"].map(boatDetail => ({ dataset: { boatDetail } }));
+  } };
+  const { mk } = await sheet.getData();
+  assert.equal(mk.aboardCount, 3);
+  assert.equal(mk.passengerOverCapacity, "");
+  assert.equal(mk.passengerCapacity, 10);
+  assert.deepEqual(mk.itemSections[0].items.map(item => item.detailsOpen), [false, true]);
+  boat.system.passengerCapacity = 1;
+  assert.equal((await sheet.getData()).mk.passengerOverCapacity, "");
+  boat.system.passengers = Array.from({ length: 11 }, (_, i) => ({ actorUuid: `Actor.person${i}` }));
+  assert.equal((await sheet.getData()).mk.passengerOverCapacity, "1 passenger over capacity.");
+});
+
+test("ten passenger places count individuals and active party members, including on old boats", async () => {
+  const f = fixture();
+  const boat = f.actor("ship");
+  boat.system.passengerCapacity = 20;
+  const sheet = new MKBoatSheet(boat);
+  const people = Array.from({ length: 12 }, (_, i) => f.actor(`person${i}`, i ? "Player" : "NPC"));
+  const party = f.actor("party", "Player");
+  const members = people.map(person => person.uuid);
+  let active = members.slice(0, 11);
+  party.getFlag = (_scope, key) => key === "isGroup" || { members, activeMembers: active };
+  await sheet._addCrew({ uuid: people[0].uuid }, "crew");
+  await sheet._onDrop({ ...f.event(), dataTransfer: { getData: name => name === "text/plain" ? people[1].uuid : "" } });
+  assert.equal(getBoatCrew(boat, "passengers").length, 1);
+  assert.equal(await sheet._addCrew({ uuid: party.uuid }, "passengers"), true);
+  assert.equal(getBoatCrew(boat, "passengers").length, 10);
+  assert.equal(getBoatCrew(boat).length, 1);
+  const before = structuredClone(boat.system);
+  active = members;
+  assert.equal(await sheet._addCrew({ uuid: party.uuid }, "passengers"), false);
+  assert.equal(await sheet._addCrew({ uuid: people[0].uuid }, "passengers"), false);
+  assert.equal(await sheet._addCrew({ uuid: people[11].uuid }, "passengers"), false);
+  assert.deepEqual(boat.system, before);
+});
+
+test("working crew quantities determine effective speed at odd, even and zero crew thresholds", async () => {
+  const f = fixture();
+  const boat = f.actor("cutter");
+  const sailor = f.actor("sailors", "NPC");
+  const sheet = new MKBoatSheet(boat);
+  boat.system.speed = "7 knots";
+  boat.system.crewCapacity = 5;
+  boat.system.passengers = [{ actorUuid: "Actor.passenger" }];
+  await sheet._addCrew({ uuid: sailor.uuid }, "crew");
+  const crew = value => sheet._onCrewQuantity(f.event({ uuid: sailor.uuid, value }));
+  await crew(2);
+  let { mk } = await sheet.getData();
+  assert.equal(mk.crewCount, 2);
+  assert.equal(mk.aboardCount, 3);
+  assert.equal(mk.minimumCrew, 3);
+  assert.equal(mk.shortCrew, true);
+  assert.equal(mk.effectiveSpeed, "3.5 knots");
+  assert.equal(boat.system.speed, "7 knots");
+  assert.equal(await sheet._placeAboard(sailor.uuid, sailor.name, "passengers"), false);
+  await crew(3);
+  mk = (await sheet.getData()).mk;
+  assert.equal(mk.shortCrew, false);
+  assert.equal(mk.effectiveSpeed, "7 knots");
+  boat.system.speed = "Near (sailing)";
+  boat.system.crewCapacity = 6;
+  assert.equal((await sheet.getData()).mk.shortCrew, false);
+  await crew(2);
+  assert.equal((await sheet.getData()).mk.effectiveSpeed, "Half of Near (sailing)");
+  boat.system.crewCapacity = 0;
+  assert.equal((await sheet.getData()).mk.shortCrew, false);
+});
+
+test("native checks apply the crew penalty once to ship and manifest rolls, including quick rolls", async t => {
+  const f = fixture();
+  const boat = f.actor("cutter");
+  const sailor = f.actor("sailor", "NPC");
+  const passenger = f.actor("traveler", "Player");
+  const ashore = f.actor("ashore", "Player");
+  boat.system.crewCapacity = 4;
+  boat.system.crew = [{ actorUuid: sailor.uuid }];
+  boat.system.passengers = [{ actorUuid: passenger.uuid }];
+  const handlers = new Map();
+  const priorHooks = globalThis.Hooks;
+  t.after(() => { globalThis.Hooks = priorHooks; });
+  globalThis.Hooks = { on: (hook, handler) => handlers.set(hook, handler) };
+  const { registerCrewRolls } = await import("../scripts/boat-sheet/crew-rolls.js");
+  registerCrewRolls();
+  const roll = (actor, advantage = 0) => ({ actorUuid: actor.uuid, mainRoll: { base: "d20", advantage }, damageRoll: { base: "1d6" } });
+  for (const [hook, actor] of [["SD-NPC-Attack", boat], ["SD-NPC-Spell-Cast", sailor], ["SD-Stat-Check", passenger], ["SD-Player-Spell", passenger], ["SD-Player-classAbility", passenger], ["SD-Player-Attack", passenger]]) {
+    const config = roll(actor);
+    handlers.get(hook)(config);
+    assert.equal(config.mainRoll.advantage, -1);
+    assert.deepEqual(config.damageRoll, { base: "1d6" });
+  }
+  const dialog = roll(sailor, 1);
+  const radio = { checked: false };
+  handlers.get("renderRollDialogSD")({ config: dialog }, { querySelector(selector) {
+    assert.match(selector, /value="0"/);
+    return radio;
+  } });
+  assert.ok(radio.checked);
+  dialog.mainRoll.advantage = 0;
+  handlers.get("SD-Stat-Check")(dialog);
+  assert.equal(dialog.mainRoll.advantage, 0);
+  const outsider = roll(ashore);
+  handlers.get("SD-Stat-Check")(outsider);
+  assert.equal(outsider.mainRoll.advantage, 0);
+  boat.system.crew[0].quantity = 2;
+  const restored = roll(passenger);
+  handlers.get("SD-Stat-Check")(restored);
+  assert.equal(restored.mainRoll.advantage, 0);
+});
+
+test("cargo action button transfers to eligible people aboard first and keeps other destinations", async t => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  const item = f.item(boat, "rope");
+  f.actor("Alice", "Player");
+  const crew = f.actor("Zed", "Player");
+  const passenger = f.actor("Uma", "Player");
+  const unowned = f.actor("Private", "Player", false);
+  boat.system.crew = [{ actorUuid: crew.uuid }, { actorUuid: unowned.uuid }];
+  boat.system.passengers = [{ actorUuid: passenger.uuid }];
+  const row = f.row({ itemId: item.id });
+  let closed = false;
+  const sheet = new MKBoatSheet(boat);
+  mockBoatDialog(t, { prompt: config => {
+    assert.deepEqual(Array.from(config.content.matchAll(/<option[^>]*>([^<]+)<\/option>/g), match => match[1]), ["Uma", "Zed", "Alice"]);
+    return config.ok.callback(null, { form: { elements: { destination: { value: "0" }, quantity: { valueAsNumber: 1 } } } });
+  } });
+  const button = { dataset: { operation: "transfer" }, closest: selector => selector === "[popover]"
+    ? { hidePopover() { closed = true; } } : row };
+  assert.equal(await sheet._onCargoAction({ currentTarget: button }), true);
+  assert.equal(closed, true);
+  assert.equal(passenger.items.length, 1);
+});
+
+test("cargo menu unloads arbitrary quantities across cards and rejects stale stock", async t => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  const hero = f.actor("hero", "Player");
+  const gear = f.item(boat, "rations", 8);
+  const row = f.row({ itemId: gear.id });
+  const sheet = new MKBoatSheet(boat);
+  mockBoatDialog(t, { prompt: async config =>
+    config.ok.callback(null, { form: { elements: { destination: { value: "0" }, quantity: { valueAsNumber: 3 } } } })
+  });
+  assert.equal(await sheet._onTransferCargo(row), true);
+  assert.equal(gear.system.quantity, 5);
+  assert.equal(hero.items[0].system.quantity, 3);
+  assert.equal(await sheet._onTransferCargo(row), false);
+  hero.testUserPermission = () => false;
+  assert.equal(await sheet._onTransferCargo(f.row({ itemId: gear.id })), false);
+  assert.equal(hero.items.length, 1);
+});
+
+test("Boat Overview groups native attacks and features, enriches descriptions and keeps them out of cargo", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  f.item(boat, "crate", 1, 2);
+  const attack = f.item(boat, "ram", 1, 5, "Ram", { type: "NPC Attack", system: {
+    attack: { num: 1 }, bonuses: { attackBonus: 3, damageBonus: 2 },
+    ranges: ["close"], damage: { value: "2d6", special: "Hull breach" },
+  } });
+  attack.getPropertyItems = async () => [null, { name: "Magical" }];
+  f.item(boat, "broadside", 1, 5, "Broadside", { type: "NPC Special Attack", system: {
+    description: "<p>All targets in a line.</p>", bonuses: { attackBonus: 0 },
+  } });
+  f.item(boat, "keel", 1, 5, "Reinforced keel", { type: "NPC Feature", system: {
+    description: "<p>Resists storms.</p>",
+  } });
+  const data = (await new MKBoatSheet(boat).getData()).mk;
+  assert.equal(data.cargo.used, 2);
+  assert.deepEqual(data.cargo.items.map(item => item.id), ["crate"]);
+  assert.deepEqual(data.itemSections.map(section => section.items.length), [1, 1, 1]);
+  const ram = JSON.parse(data.itemSections[0].items[0].display);
+  assert.equal(ram.path, "systems/shadowdark/templates/_partials/npc-attack.hbs");
+  assert.equal(ram.context.attackBonus, 3);
+  assert.equal(ram.context.ranges, "close");
+  assert.equal(ram.context.baseDamage, "2d6");
+  assert.equal(ram.context.bonusDamage, 2);
+  assert.equal(ram.context.special, "Hull breach");
+  assert.equal(data.itemSections[0].items[0].properties, "Magical");
+  const special = JSON.parse(data.itemSections[1].items[0].display);
+  assert.equal(special.path, "systems/shadowdark/templates/_partials/npc-special-attack.hbs");
+  assert.equal(special.context.attackBonus, 0);
+  assert.match(special.context.description, /All targets in a line/);
+  assert.equal(data.itemSections[2].items[0].descriptionHTML, "<enriched><p>Resists storms.</p></enriched>");
+  assert.equal(boat.updates.length, 0);
+});
+
+test("Boat special attacks use NPC roll or chat behavior and features post their native item card", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  const sheet = new MKBoatSheet(boat);
+  const cards = [], rolls = [];
+  game.shadowdark = { chat: { showItemCard: uuid => cards.push(uuid) } };
+  boat.system.rollAttack = (id, config) => rolls.push([id, config.skipPrompt]);
+  const passive = f.item(boat, "smoke", 1, 0, "Smoke", { type: "NPC Special Attack" });
+  const active = f.item(boat, "grapple", 1, 0, "Grapple", { type: "NPC Special Attack", system: { bonuses: { attackBonus: -1 } } });
+  const feature = f.item(boat, "plating", 1, 0, "Plating", { type: "NPC Feature" });
+  for (const item of [passive, active, feature]) {
+    const event = { ...f.event({ itemId: item.id }), shiftKey: true };
+    await sheet._onDisplayFeature(event);
+    await sheet._onRollBoatAttack(event);
+  }
+  assert.deepEqual(cards, [passive.uuid, feature.uuid]);
+  assert.deepEqual(rolls, [[active.id, true]]);
+  sheet.isEditable = false;
+  assert.equal(await sheet._onDisplayFeature(f.event({ itemId: feature.id })), false);
+  assert.equal(cards.length, 2);
+});
+
+test("NPC row context actions edit and delete only a current, owned Boat ability", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  const sheet = new MKBoatSheet(boat);
+  const feature = f.item(boat, "reinforced", 1, 0, "Reinforced", { type: "NPC Feature" });
+  const cargo = f.item(boat, "crate");
+  const row = { dataset: { boatItemId: feature.id } };
+  const html = { 0: {}, find: () => ({ attr() {}, on() {} }) };
+  sheet._activateAbilityControls(html);
+  const [edit, remove] = cargoMenu.entries;
+  assert.equal(edit.condition({ dataset: { boatItemId: cargo.id } }), false);
+  assert.equal(edit.condition(row), true);
+  edit.callback(row);
+  assert.equal(feature.sheet.opens, 1);
+  sheet.isEditable = false;
+  assert.equal(remove.condition(row), false);
+  await remove.callback(row);
+  assert.equal(boat.items.get(feature.id), feature);
+  sheet.isEditable = true;
+  await remove.callback(row);
+  assert.equal(boat.items.get(feature.id), undefined);
+  assert.equal(boat.items.get(cargo.id), cargo);
+});
+
+test("native boat ability drops copy source items even at zero cargo capacity and reject self drops", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  boat.system.cargoCapacity = 0;
+  const npc = f.actor("vessel", "NPC");
+  const sheet = new MKBoatSheet(boat);
+  for (const type of ["NPC Attack", "NPC Special Attack", "NPC Feature"]) {
+    const item = f.item(npc, type, 1, 0, type, { type, system: { description: `<p>${type}</p>` } });
+    assert.ok(await sheet._onDrop(f.event({ data: item.toDragData() })));
+  }
+  assert.equal(npc.items.length, 3);
+  assert.equal(boat.items.length, 3);
+  assert.equal(boat.items[0].system.description, "<p>NPC Attack</p>");
+  assert.equal(await sheet._onDrop(f.event({ data: boat.items[0].toDragData() })), false);
+  assert.equal(boat.items.length, 3);
+  assert.deepEqual((await sheet.getData()).mk.cargo.items, []);
+});
+
+test("boat abilities use native editors, owner-only creation and rolls, and confirmed removal", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  const sheet = new MKBoatSheet(boat);
+  const event = f.event({ itemType: "NPC Attack" });
+  const created = sheet._onCreateBoatItem(event);
+  event.currentTarget = null;
+  const attack = await created;
+  assert.equal(attack.name, "New Ship Attack");
+  assert.equal(attack.sheet.opens, 1);
+  await sheet._onOpenBoatItem(f.event({ itemId: attack.id }));
+  assert.equal(attack.sheet.opens, 2);
+  assert.equal(await sheet._onCreateBoatItem(f.event({ itemType: "Weapon" })), false);
+  const rolls = [];
+  boat.system.rollAttack = async (...args) => rolls.push(args);
+  await sheet._onRollBoatAttack(f.event({ itemId: attack.id }));
+  assert.deepEqual(rolls, [[attack.id, { skipPrompt: false }]]);
+  sheet.isEditable = false;
+  await sheet._onCreateBoatItem(f.event({ itemType: "NPC Feature" }));
+  await sheet._onRemoveBoatItem(f.event({ itemId: attack.id }));
+  await sheet._onRollBoatAttack(f.event({ itemId: attack.id }));
+  await sheet._updateObject({}, { "system.cost": 99 });
+  await sheet._onOpenBoatItem(f.event({ itemId: attack.id }));
+  assert.equal(attack.sheet.opens, 3);
+  assert.equal(boat.items.length, 1);
+  assert.equal(rolls.length, 1);
+  assert.equal(boat.updates.length, 0);
+  sheet.isEditable = true;
+  confirmCargo = () => false;
+  await sheet._onRemoveBoatItem(f.event({ itemId: attack.id }));
+  assert.equal(boat.items.length, 1);
+  confirmCargo = () => true;
+  await sheet._onRemoveBoatItem(f.event({ itemId: attack.id }));
+  assert.equal(boat.items.length, 0);
+});
+
+test("Boat attack rolls delegate to the registered NPC pipeline with Boat context and reject cargo", async () => {
+  const f = fixture();
+  const boat = f.actor("boat");
+  const attack = f.item(boat, "ram", 1, 0, "Ram", { type: "NPC Attack" });
+  const feature = f.item(boat, "keel", 1, 0, "Keel", { type: "NPC Feature" });
+  const cargo = f.item(boat, "crate");
+  const model = new BoatDataModel();
+  model.parent = boat;
+  const contexts = [];
+  CONFIG.Actor.dataModels.NPC = class {
+    async rollAttack(id, config) {
+      contexts.push(this);
+      config.itemId = id;
+      await this.rollConfigGenerators.attack(config);
+      return config;
+    }
+    async _generateAttackConfig(config) { config.actorUuid = this.parent.uuid; }
+  };
+  assert.deepEqual(await model.rollAttack(attack.id, { skipPrompt: true }), {
+    itemId: attack.id, actorUuid: boat.uuid, skipPrompt: true,
+  });
+  assert.equal(contexts[0], model);
+  assert.equal(await model.rollAttack(feature.id), false);
+  assert.equal(await model.rollAttack(cargo.id), false);
+  assert.equal(await model.rollAttack("missing"), false);
+  delete CONFIG.Actor.dataModels.NPC;
 });
 
 test("cargo deposits move owned actor stacks, copy world items, reject duplicate drops and honor gear-slot limits", async () => {
@@ -452,7 +960,7 @@ test("a card transferred while its trash confirmation is open cannot be removed 
   assert.equal(hero.items[0].system.quantity, 1);
 });
 
-test("editable Boat owners receive the themed native right-click menu while observers cannot trash", async () => {
+test("editable Boat owners receive the native right-click menu while observers cannot trash", async () => {
   const f = fixture();
   const boat = f.actor("boat");
   const item = f.item(boat, "cargo", 3);
@@ -462,14 +970,13 @@ test("editable Boat owners receive the themed native right-click menu while obse
   assert.equal(cargoMenu.root, root);
   assert.equal(cargoMenu.selector, ".mk-boat-cargo-item[data-cargo-item-id]");
   assert.deepEqual(cargoMenu.options, { jQuery: false, fixed: true });
-  assert.equal(cargoMenu.entries.length, 1);
-  assert.equal(cargoMenu.entries[0].name, "MK_SHADOWDARK.boat.trashCargo");
+  assert.deepEqual(cargoMenu.entries.map(entry => entry.name), ["MK_SHADOWDARK.boat.transfer", "MK_SHADOWDARK.boat.trashCargo"]);
   const row = f.row({ itemId: item.id });
   assert.equal(cargoMenu.entries[0].condition(row), true);
   game.settings.get = () => "light";
   const classes = [];
   cargoMenu.instance._setPosition({ classList: { add: (...values) => classes.push(...values) } });
-  assert.deepEqual(classes, ["mk-boat-item-context-menu", "mk-themed-sheet", "mk-sheet-theme-light"]);
+  assert.deepEqual(classes, ["mk-boat-item-context-menu"]);
   sheet.isEditable = false;
   assert.equal(cargoMenu.entries[0].condition(row), false);
   cargoMenu = null;
@@ -658,14 +1165,22 @@ test("post-update failures keep a completed card move but source changes during 
 
 test("Boat templates have localized controls and runtime files are covered by release directories", () => {
   const template = readFileSync(new URL("../templates/boat-sheet.hbs", import.meta.url), "utf8");
-  for (const [, key] of template.matchAll(/localize ["']([^"']+)["']/g)) assert.ok(translations[key], key);
-  for (const tab of ["overview", "crew", "cargo", "notes"]) assert.ok(template.includes(`data-tab="${tab}"`));
+  for (const [, key] of template.matchAll(/localize ["']([^"']+)["']/g)) assert.ok(translations[key] || key === "SHADOWDARK.sheet.item.tab.effects", key);
+  for (const tab of ["overview", "crew", "cargo", "tab-notes", "tab-effects"]) assert.ok(template.includes(`data-tab="${tab}"`));
+  assert.ok(template.includes("{{> actors/_partials/effects-tab}}"));
+  assert.doesNotMatch(template, /name="system.passengerCapacity"/);
+  assert.doesNotMatch(template, /data-tab="vessel"/);
+  const sidebarTop = template.split('<aside class="mk-boat-sidebar">')[1].split('<div class="mk-boat-capacity-grid"')[0];
+  for (const field of ["vesselType", "speed", "cost"]) assert.ok(sidebarTop.includes(`name="system.${field}"`));
+  assert.doesNotMatch(template, /repairCostPerHp/);
   const namedInputs = [...template.matchAll(/<input\b[^>]*\bname="([^"]+)"/g)].map(match => match[1]);
   for (const field of ["name", "system.vesselType", "system.speed", "system.attributes.ac.value",
-    "system.attributes.hp.value", "system.attributes.hp.max", "system.crewCapacity", "system.cargoCapacity", "system.passengerCapacity"]) {
+    "system.attributes.hp.value", "system.attributes.hp.max", "system.crewCapacity", "system.cargoCapacity"]) {
     assert.equal(namedInputs.filter(name => name === field).length, 1, `${field} must submit exactly once`);
   }
-  assert.ok(template.includes('target="system.notes"'));
+  assert.ok(template.includes("{{> actors/player/notes notesHTML=mk.notesHTML editable=mk.canEdit}}"));
+  assert.doesNotMatch(template, /data-action="add-log-entry"/);
+  assert.doesNotMatch(template, /mk-boat-hull-track|toggle-sheet-theme|mk-sheet-theme/);
   const manifest = JSON.parse(readFileSync(new URL("../module.json", import.meta.url), "utf8"));
   assert.ok(manifest.esmodules.includes("scripts/boat-sheet/boat-sheet.js"));
   assert.ok(manifest.styles.includes("styles/boat-sheet.css"));
@@ -693,12 +1208,11 @@ test("Command Deck edits save every stored stat and notes without changing crew 
   assert.deepEqual(boat.system.attributes, { ac: { value: 14 }, hp: { value: 28, max: 40 } });
   assert.equal(boat.system.crewCapacity, 10);
   assert.equal(boat.system.cargoCapacity, 24);
-  assert.equal(boat.system.passengerCapacity, 6);
+  assert.equal(boat.system.passengerCapacity, undefined);
   assert.equal(boat.system.notes, "<p>Ship's log</p>");
   assert.deepEqual(boat.system.crew, crewBefore);
   assert.deepEqual(boat.items.map(item => item.toObject()), itemsBefore);
   const data = await sheet.getData();
-  assert.equal(data.mk.hpPercent, 70);
   assert.equal(data.mk.crew[0].role, "Captain");
   assert.equal(data.mk.cargo.used, 2);
 });
@@ -722,7 +1236,7 @@ test("read-only Command Deck views keep available overview crew and cargo links 
   assert.equal(stat.disabled, true);
 });
 
-test("cargo instructions open in a themed read-only dialog without changing the Boat", async t => {
+test("cargo instructions open in the same read-only dialog for both legacy preferences without changing the Boat", async t => {
   const previousApi = foundry.applications.api;
   t.after(() => { foundry.applications.api = previousApi; });
   foundry.applications.api = { DialogV2: class {
@@ -737,7 +1251,7 @@ test("cargo instructions open in a themed read-only dialog without changing the 
     const dialog = await sheet._onCargoHelp(f.event());
     assert.equal(dialog.options.window.title, translations["MK_SHADOWDARK.boat.cargoHelpTitle"]);
     assert.ok(dialog.options.content.includes(translations["MK_SHADOWDARK.boat.cargoHint"]));
-    assert.ok(dialog.options.classes.includes(`mk-sheet-theme-${theme}`));
+    assert.deepEqual(dialog.options.classes, ["mk-boat-dialog"]);
     assert.deepEqual(dialog.options.buttons, [{ action: "close", label: "Close", default: true }]);
   }
   assert.equal(boat.updates.length, 0);

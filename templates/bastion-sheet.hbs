@@ -39,7 +39,7 @@
           <span class="mk-bastion-field-label">Type</span>
           <select class="mk-bastion-type-select" data-action="change-bastion-type" {{#unless mk.canEditBastion}}disabled{{/unless}}>
             {{#each mk.bastion.types}}
-            <option value="{{key}}" {{#if selected}}selected{{/if}}>{{name}} — {{cost}}</option>
+            <option value="{{key}}" {{#if selected}}selected{{/if}}>{{name}} ({{cost}})</option>
             {{/each}}
           </select>
         </label>

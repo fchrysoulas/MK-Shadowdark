@@ -2,7 +2,41 @@
 
 ## 1.9.36
 
+### Added
+
+- Added Land Battle miniature HP bars, reserve orders and defeated indicators, and an observer-accessible NPC sheet button in the unit inspector.
+- Added double-click access to a Land Battle unit's source NPC sheet, including reserves and normal observer permission checks. Added GM terrain painting, individual erasing, map fill, custom image browsing, Scene-saved terrain types and textures, and flat or tall hex-tile layouts. Included David Baumgart terrain presets supplied by the user, with attribution and source terms.
+
+- Added a Scene-saved Land Battle hex board with NPC warband drops, one unit per hex, drag-and-drop movement, reserves, independent unit HP, army and order controls, rounds, and a battle log. GMs record damage and routing after resolving attacks and morale with their warband rules; players can inspect the shared board.
+- Added full standing Land Battle army miniatures anchored by their bases, with upright figures and labels. New deployments use NPC token artwork before falling back to portraits.
+- Added a Scene-saved Land Battle hex-size control from 48 to 240 pixels. The grid, miniature artwork, base markers, and drag-and-drop scale together while unit positions stay on their existing hexes.
+- Added a separate Scene-saved Token scale control from 25% to 200% for Land Battle miniature artwork. Tokens remain anchored to their hexes at every terrain angle, with readable labels and extra map space for larger figures.
+- Added Brawl as a melee weapon row on native sheets and the Character Dashboard: opposed attacker STR versus defender STR or DEX, with both sides rerolling ties until a winner emerges and native roll-visibility choices respected. After both rolls, a new chat card highlights the winner in green or prompts a reroll on a tie. The winner can do whatever makes sense in the scene, with grappling, shoving, and inflicting 1d4 damage as examples for the table to adjudicate.
+- Added ship cost in gp to the Boat Overview, alongside native Attacks, Special Attacks, and Features with add, edit, remove, drop, and attack-roll controls.
+- Boat attacks now lead the Overview in compact rows with expandable descriptions. The sheet adds partial hull repair estimates, a separate passenger manifest, and cargo transfers by quantity.
+
 ### Changed
+
+- Replaced Land Battle's Top-down/Isometric buttons and per-user view choice with **Terrain angle (°)** in Battle setup. It defaults to 0° (top-down), supports 0–80°, and saves per Scene for all viewers. Terrain, hit testing, painting, and movement follow the angle while miniatures remain upright.
+- Land Battle movement now uses drag-and-drop only; clicking selects units for inspection and editing. Deployed miniatures travel gradually through a shortest open hex route, avoiding occupied hexes. Movement animations resume through refreshes and angle changes and respect reduced-motion preferences.
+
+- Detailed Wounds now uses one d100 roll for location and injury: 1-40 is Just a Scar, 41-84 contains non-permanent injuries, 85-99 contains permanent injuries, and only 100 causes instant death from a random wound. Replaced the lethal heart result with Internal Organ Bleeding (Bleeding; -1 CON), including saved heart wounds, and refreshes existing wound penalty effects. Added permanent Ear Damage and Lost Fingers; removed Broken Ribs, converting saved rib wounds to Crippling Pain with the same penalty. Other existing wounds retain their penalties and recovery durations.
+
+- Ships have 10 passenger places separate from their working crew. Below half the full crew, rounded up, ships move at half speed and shipboard tasks take disadvantage.
+
+- Boat repairs cost the ship price divided by maximum hull HP, rounded down for each HP restored. The NPC-style Effects tab lists effects and conditions and supports predefined and active effects.
+
+- Restyled Boat sheets to match the Shadowdark character sheet, with a parchment body, portrait header, inked section headings, and one appearance for all players. The vessel fields sit above the capacity boxes in Overview. Removed the Boat theme setting and toggle.
+- Boat attacks and special attacks use the NPC sheet’s native rows. Features and special attacks without an attack bonus show their item cards in chat. Right-clicking a row offers Edit and Delete.
+
+- Boat Notes now use the same rich-text editor as the player character sheet. Removed the separate Add log entry button and dialog.
+- Boat cargo cards have a keyboard-accessible actions menu, and transfers list eligible people aboard first. Aboard counts crew and passengers and offers Undo after disembarking. Overview reports excess passengers, the header shows speed, and expanded details stay open across sheet refreshes.
+- Character deposits into Group shared inventory now move the selected quantity. World and compendium item drops still create copies.
+- Private Brawl rolls send the next roller a separate action prompt while preserving roll visibility.
+- Interrupted carousing reports show the GM which character updates were confirmed and whether campaign time needs checking.
+- Added a world setting for the Sundering decision time under Auto Damage. New offers default to 10 seconds.
+- Removed em dashes from sheet labels, tooltips, dialogs, and chat cards.
+- Removed the hull HP bar from the Boat sheet. Current and maximum Hull HP appear beside AC across all tabs.
 
 - Moved the GM Screen, linked-table generators, source-table importer/browser, configuration transfer, and Time Passes into the separate MK-SD-GM-Tools module, preserving existing settings and Scene/GM data through migration and optional Group APIs.
 
@@ -10,6 +44,9 @@
 
 ### Fixed
 
+- Land Battle keeps selected and hovered figures above nearby miniatures, reserves label space at small hex sizes, preserves expanded panels through refreshes, and restores focus after keyboard selection. Terrain painting no longer advertises reserve dragging, and reserve units no longer show Withdraw.
+- Land Battle result recording preserves existing routing and rejects submissions from an earlier round.
+- Fixed a Land Battle translation-key conflict that prevented Foundry from loading the module's English labels, including Brawl on character sheets.
 - Fixed Sundering offers being blocked by unavailable equipment Property names; the timed prompt now opens above other dialogs.
 - Fixed overlapping Auto Damage rolls losing hits by serializing HP planning and application for each target actor, including linked tokens.
 - Fixed simultaneous travelling rolls overwriting each other or stalling progress; duplicate socket and chat submissions are counted once.

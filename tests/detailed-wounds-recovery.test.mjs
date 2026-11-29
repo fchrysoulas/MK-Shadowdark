@@ -70,12 +70,12 @@ test("permanent and catastrophic outcomes never recover from normal rest or roun
     leftArm: wound("destroyed", 10, "lostArm", 5),
     rightLeg: wound("critical", 9, "lostFoot", 5),
     leftLeg: wound("destroyed", 10, "lostLeg", 5),
-    body: wound("destroyed", 10, "heart", 5)
+    body: wound("critical", 9, "internalOrganBleeding", 5)
   });
 
   assert.equal(classifyWoundRecovery("head", original.locations.head).kind, RECOVERY_KIND.PERMANENT);
   assert.equal(classifyWoundRecovery("rightArm", original.locations.rightArm).kind, RECOVERY_KIND.CATASTROPHIC);
-  assert.equal(classifyWoundRecovery("body", original.locations.body).kind, RECOVERY_KIND.CATASTROPHIC);
+  assert.equal(classifyWoundRecovery("body", original.locations.body).kind, RECOVERY_KIND.MANUAL);
 
   const result = advanceWoundRecovery(original, { rounds: 20, restDays: 20 });
   assert.equal(result.changed, false);

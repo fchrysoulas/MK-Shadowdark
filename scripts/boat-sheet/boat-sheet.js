@@ -1,16 +1,18 @@
 import { BOAT_ACTOR_TYPE, BOAT_SHEET_ID } from "./constants.js";
 import { getBoatCrew } from "./crew.js";
+import { registerCrewRolls } from "./crew-rolls.js";
 import { registerBoatSheet } from "./registration.js";
 import { MKBoatSheet } from "./sheet.js";
 import { queueLinkedSheetRefresh } from "../libs/linked-sheet-refresh.js";
 
 Hooks.once("init", registerBoatSheet);
+registerCrewRolls();
 for (const hook of ["updateActor", "deleteActor"]) {
   Hooks.on(hook, actor => {
     if (!actor?.uuid) return;
     for (const sheet of Object.values(globalThis.ui?.windows ?? {})) {
       if (sheet instanceof MKBoatSheet && sheet.rendered
-        && getBoatCrew(sheet.actor).some(entry => entry.actorUuid === actor.uuid)) queueLinkedSheetRefresh(sheet);
+        && ["crew", "passengers"].some(roster => getBoatCrew(sheet.actor, roster).some(entry => entry.actorUuid === actor.uuid))) queueLinkedSheetRefresh(sheet);
     }
   });
 }

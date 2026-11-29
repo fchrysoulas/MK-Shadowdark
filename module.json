@@ -20,6 +20,18 @@
     }
   },
   "flags": {
+    "mk-shadowdark": {
+      "landBattleTerrain": [
+        { "id": "clear", "type": "clear", "img": "modules/mk-shadowdark/assets/land-battle/terrain/hexPlainsCold00.png", "layout": "hexTile" },
+        { "id": "hills", "type": "hills", "img": "modules/mk-shadowdark/assets/land-battle/terrain/hexHillsCold02.png", "layout": "hexTile" },
+        { "id": "river", "type": "river", "img": "modules/mk-shadowdark/assets/land-battle/terrain/hexRiverLakeEnd100000-00.png", "layout": "hexTile" },
+        { "id": "forest", "type": "forest", "img": "modules/mk-shadowdark/assets/land-battle/terrain/hexForestPineClearing00.png", "layout": "hexTile" },
+        { "id": "water", "type": "water", "img": "modules/mk-shadowdark/assets/land-battle/terrain/hexPlainsColdPond00.png", "layout": "hexTile" },
+        { "id": "dirt", "type": "dirt", "img": "modules/mk-shadowdark/assets/land-battle/terrain/hexDirtCold00.png", "layout": "hexTile" },
+        { "id": "snow", "type": "snow", "img": "modules/mk-shadowdark/assets/land-battle/terrain/hexPlainsColdSnowTransition00.png", "layout": "hexTile" },
+        { "id": "farmland", "type": "farmland", "img": "modules/mk-shadowdark/assets/land-battle/terrain/hexPlainsFarm00.png", "layout": "hexTile" }
+      ]
+    },
     "mk-module-hub": {
       "schemaVersion": 1,
       "category": "game-mechanics",
@@ -100,6 +112,7 @@
     "scripts/targeting-assistant/targeting-assistant.js",
     "scripts/spell-effects/spell-effects.js",
     "scripts/torch-attack/torch-attack.js",
+    "scripts/brawl/brawl.js",
     "scripts/corpse-token/corpse-token.js",
     "scripts/death-timer/death-timer.js",
     "scripts/editable-quantity/editable-qty.js",
@@ -109,6 +122,7 @@
     "scripts/bastion-sheet/bastion-sheet.js",
     "scripts/boat-sheet/boat-sheet.js",
     "scripts/group-sheet/group-sheet.js",
+    "scripts/land-battle/land-battle.js",
     "scripts/quickdraw/quickdraw-icons.js",
     "scripts/sheet-style-editor/sheet-style-editor.js",
     "scripts/token-shadows/token-shadows.js",
@@ -134,10 +148,12 @@
     "styles/detailed-wounds-history.css",
     "styles/auto-apply-damage.css",
     "styles/sundering.css",
+    "styles/brawl.css",
     "styles/chat-reporting.css",
     "styles/sheet-themes.css",
     "styles/group-sheet.css",
     "styles/group-sheet-dashboard.css",
+    "styles/land-battle.css",
     "styles/bastion-sheet.css",
     "styles/boat-sheet.css",
     "styles/quickdraw-icons.css",

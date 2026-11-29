@@ -23,5 +23,5 @@ test("Detailed Wounds ready path uses the versioned migration instead of an unco
 
 test("Detailed Wounds generated output contains no em dash punctuation", async () => {
   const source = await readFile(sourceUrl, "utf8");
-  assert.doesNotMatch(source, /—/);
+  assert.doesNotMatch(source, /\u2014/);
 });

@@ -9,7 +9,7 @@
       title: "Auto Damage",
       hint: "Configure automatic damage and healing application, timing, dice, and token feedback.",
       icon: "fas fa-heart-crack",
-      settings: ["autoDamageEnabled", "damageTraitsEnabled", "autoDamageGMOnly", "autoDamageShakeTokens", "autoDamageDelayMs", "autoDamageDebug"]
+      settings: ["autoDamageEnabled", "damageTraitsEnabled", "autoDamageGMOnly", "autoDamageShakeTokens", "sunderingDecisionSeconds", "autoDamageDelayMs", "autoDamageDebug"]
     },
     {
       key: "tokenShadows",
@@ -203,7 +203,7 @@
       hint: "Configure Group actors, member presentation, camping supplies, tab backgrounds, travel progress, and weather tables.",
       icon: "fas fa-users",
       settings: [
-        "enableGroupActors", "groupEncountersEnabled", "groupSheetTheme", "bastionSheetTheme", "boatSheetTheme", "groupSheetAssignedTokenSize", "groupSheetMemberPortraitSize", "groupSheetActivityColumns", "groupSheetCampingFoodKeywords",
+        "enableGroupActors", "groupEncountersEnabled", "groupSheetTheme", "bastionSheetTheme", "groupSheetAssignedTokenSize", "groupSheetMemberPortraitSize", "groupSheetActivityColumns", "groupSheetCampingFoodKeywords",
         "groupSheetCampingTorchKeywords", "groupSheetTabBackgroundTraveling", "groupSheetTabBackgroundCamping", "groupSheetTabBackgroundInventory",
         "groupSheetTabBackgroundHirelings", "groupSheetTabBackgroundMounts", "groupSheetTravelProgressDurationMs",
         "groupSheetWeatherTemperatureTable", "groupSheetWeatherWindSpeedTable"
@@ -215,7 +215,7 @@
         },
         {
           title: "MK_SHADOWDARK.sheetTheme.appearance",
-          settings: ["groupSheetTheme", "bastionSheetTheme", "boatSheetTheme"]
+          settings: ["groupSheetTheme", "bastionSheetTheme"]
         },
         {
           title: "Camping",
@@ -635,6 +635,16 @@
         max: 5000,
         step: 50
       }
+    });
+
+    registerSetting("sunderingDecisionSeconds", {
+      name: "MK_SHADOWDARK.sundering.durationName",
+      hint: "MK_SHADOWDARK.sundering.durationHint",
+      scope: "world",
+      config: true,
+      type: Number,
+      default: 10,
+      range: { min: 10, max: 120, step: 1 }
     });
 
     registerSetting("autoDamageDebug", {
@@ -1181,7 +1191,7 @@
 
     registerSetting("characterSheetTweaksHeaderBackgroundImage", {
       name: "Character Sheet | Header Background Image",
-      hint: "Sets the player-sheet header image through a managed rule in Global Style CSS. File picker paths under images/ use the Foundry host root; bare filenames use modules/mk-shadowdark/assets/.",
+      hint: "Sets the header image for player character and Boat sheets through a managed rule in Global Style CSS. File picker paths under images/ use the Foundry host root; bare filenames use modules/mk-shadowdark/assets/.",
       scope: "world",
       config: true,
       type: String,
@@ -1574,7 +1584,7 @@
       default: true
     });
 
-    for (const [key, sheet] of [["groupSheetTheme", "group"], ["bastionSheetTheme", "bastion"], ["boatSheetTheme", "boat"]]) {
+    for (const [key, sheet] of [["groupSheetTheme", "group"], ["bastionSheetTheme", "bastion"]]) {
       registerSetting(key, {
         name: `MK_SHADOWDARK.sheetTheme.${sheet}Name`,
         hint: `MK_SHADOWDARK.sheetTheme.${sheet}Hint`,

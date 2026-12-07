@@ -71,7 +71,7 @@ import { confirmGmDialog } from "../libs/dialog-v2.js";
 import { clampNumber, escapeHtml, getDialogFieldValue, numberOrZero } from "./utils.js";
 import { getPrimaryActiveGm } from "./users.js";
 import { getSettingValue } from "./group-settings.js";
-import { buildRenderMembers } from "./render-members.js";
+import { buildRenderMembers, createRenderActorLookup } from "./render-members.js";
 import { BOAT_PASSENGER_CAPACITY, boatLabel } from "../boat-sheet/constants.js";
 import { getBoardingPassengers, draggedPartyMember } from "../boat-sheet/crew.js";
 import { getSheetTheme, bindSheetThemeToggle } from "../libs/sheet-themes.js";
@@ -235,7 +235,8 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
     const context = await super.getData(options);
     const groupData = getGroupData(this.actor);
 
-    const { members: rosterMembers, actors: rosterActors } = await buildRenderMembers(groupData.members);
+    const lookup = createRenderActorLookup();
+    const { members: rosterMembers, actors: rosterActors } = await buildRenderMembers(groupData.members, lookup);
 
     const isActivePartyMember = member => groupData.activeMembers.includes(member.uuid);
     rosterMembers.sort((left, right) => {
@@ -257,8 +258,8 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
     const inventorySlots = calculateGroupInventorySlots(this.actor, companions);
     const activeTorches = buildActiveTorches(memberActors, this.actor);
     const coins = this.actor.system?.coins ?? {};
-    const campingActivities = await buildActivities(groupData, members, ACTIVITY_KIND_CAMPING);
-    const travelActivities = await buildActivities(groupData, members, ACTIVITY_KIND_TRAVEL);
+    const campingActivities = await buildActivities(groupData, members, ACTIVITY_KIND_CAMPING, lookup);
+    const travelActivities = await buildActivities(groupData, members, ACTIVITY_KIND_TRAVEL, lookup);
     const campingMembers = buildActivityMemberRoster(groupData, members, ACTIVITY_KIND_CAMPING);
     const travelMembers = buildActivityMemberRoster(groupData, members, ACTIVITY_KIND_TRAVEL);
     const campingAssignments = new Map(
@@ -326,10 +327,10 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
         };
       });
 
-    const warbands = await this._buildGroupActorLinks(groupData, "warbands");
-    const boats = await this._buildGroupActorLinks(groupData, "boats");
-    const bastions = await this._buildGroupActorLinks(groupData, "bastions");
-    const warbandDisplay = await this._buildWarbandDisplay(warbands, groupData, boats, bastions);
+    const warbands = await this._buildGroupActorLinks(groupData, "warbands", lookup.resolveActor);
+    const boats = await this._buildGroupActorLinks(groupData, "boats", lookup.resolveActor);
+    const bastions = await this._buildGroupActorLinks(groupData, "bastions", lookup.resolveActor);
+    const warbandDisplay = await this._buildWarbandDisplay(warbands, groupData, boats, bastions, lookup.resolveActor);
 
     context.mk = {
       isGroup: true,
@@ -403,12 +404,12 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
     return context;
   }
 
-  async _buildWarbandDisplay(warbands, groupData, boats, bastions) {
-    return buildWarbandDisplay(this, warbands, groupData, boats, bastions);
+  async _buildWarbandDisplay(warbands, groupData, boats, bastions, resolveActor) {
+    return buildWarbandDisplay(this, warbands, groupData, boats, bastions, resolveActor);
   }
 
   async _buildAssetSummary(data) {
-    return buildAssetSummary(this, data);
+    return buildAssetSummary(data);
   }
 
   activateListeners(html) {
@@ -961,13 +962,13 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
     return true;
   }
 
-  async _buildGroupActorLinks(groupData, kind) {
-    return buildGroupActorLinks(this, groupData, kind);
+  async _buildGroupActorLinks(groupData, kind, resolveActor) {
+    return buildGroupActorLinks(this, groupData, kind, resolveActor);
   }
 
-  async _resolveLinkedActor(uuid, type) {
+  async _resolveLinkedActor(uuid, type, resolveActor = resolveActorFromUuid) {
     try {
-      const actor = await resolveActorFromUuid(uuid);
+      const actor = await resolveActor(uuid);
       return (Array.isArray(type) ? type.includes(actor?.type) : actor?.type === type)
         && actor?.visible !== false ? actor : null;
     } catch {
@@ -976,8 +977,8 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
     }
   }
 
-  async _buildLinkedActorCard(uuid, type, label) {
-    const actor = await this._resolveLinkedActor(uuid, type);
+  async _buildLinkedActorCard(uuid, type, label, resolveActor) {
+    const actor = await this._resolveLinkedActor(uuid, type, resolveActor);
     return {
       uuid,
       name: actor?.name ?? `Unavailable ${label}`,

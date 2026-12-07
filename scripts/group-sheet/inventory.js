@@ -350,7 +350,7 @@ async function getActorClassName(actor) {
   return actor.type;
 }
 
-async function buildMemberData(actor) {
+async function buildMemberData(actor, getClassName = getActorClassName) {
   const hp = actor.system?.attributes?.hp ?? {};
   const hpValue = Number(hp.value ?? 0);
   const hpMax = Number(hp.max ?? hpValue ?? 0);
@@ -378,7 +378,7 @@ async function buildMemberData(actor) {
     name: actor.name,
     img: actor.img,
     type: actor.type,
-    className: await getActorClassName(actor),
+    className: await getClassName(actor),
     isPlayer: actor.type === "Player",
     canAssign: canUserControlActor(actor),
     canRoll: canUserControlActor(actor),

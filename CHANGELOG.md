@@ -13,6 +13,7 @@
 
 ### Changed
 
+- Group Sheet renders reuse actor and class lookups across the roster, activities, linked boats, warbands, and payroll. Each new render reads current documents and permissions.
 - Changed Spiritualism's DC 9* favor option to Gain favor with a local church, increasing renown by 1 point.
 - Changed Skulduggery's Gain a world rumor to DC 18*, retaining its standard starred gold fee.
 - Removed Carousing from the Downtime activities menu while retaining its separate event system. Added DC 15* Pray to the Gods (gain a blessing; standard 10 gp per PC level fee) to Spiritualism. Spiritual Strengthening is now DC 12* and grants 2 XP; the DC 15* global-rumor option is removed from Skulduggery.

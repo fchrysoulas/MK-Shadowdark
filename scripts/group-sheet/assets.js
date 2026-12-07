@@ -1,5 +1,6 @@
 import { getModuleFlag } from "./actors.js";
 import { getBoatCrewSlots } from "./activities.js";
+import { mapRenderEntries } from "./render-members.js";
 import { BASTION_ACTOR_TYPE } from "../bastion-sheet/constants.js";
 import { BOAT_ACTOR_TYPE, BOAT_PASSENGER_CAPACITY, boatLabel } from "../boat-sheet/constants.js";
 import { getBoatCrew, countCrew, crewMinimum, boatSpeed } from "../boat-sheet/crew.js";
@@ -11,7 +12,7 @@ const GROUP_ACTOR_LINKS = Object.freeze({
   bastions: { type: BASTION_ACTOR_TYPE, label: "Bastion", dropLabel: "a Bastion actor" },
 });
 const BOAT_ASSIGNMENT_KINDS = ["crew", "warbands", "passengers"];
-export async function buildWarbandDisplay(sheet, warbands, groupData, boats, bastions) {
+export async function buildWarbandDisplay(sheet, warbands, groupData, boats, bastions, resolveActor) {
     const assignments = new Map(warbands.map(warband => [warband.uuid, []]));
     const addAssignment = (uuid, kind, location, quantity, hasGranary = false) => {
       const destinations = assignments.get(uuid);
@@ -32,7 +33,7 @@ export async function buildWarbandDisplay(sheet, warbands, groupData, boats, bas
 
     let hasUnavailableBastions = false;
     for (const bastion of bastions) {
-      const actor = bastion.available ? await sheet._resolveLinkedActor(bastion.uuid, BASTION_ACTOR_TYPE) : null;
+      const actor = bastion.available ? await sheet._resolveLinkedActor(bastion.uuid, BASTION_ACTOR_TYPE, resolveActor) : null;
       if (!actor) {
         hasUnavailableBastions = true;
         continue;
@@ -48,10 +49,10 @@ export async function buildWarbandDisplay(sheet, warbands, groupData, boats, bas
     }
 
     const entries = await Promise.all(warbands.map(async warband => {
-      const actor = warband.available ? await sheet._resolveLinkedActor(warband.uuid, "NPC") : null;
+      const actor = warband.available ? await sheet._resolveLinkedActor(warband.uuid, "NPC", resolveActor) : null;
       const rawLevel = actor?.system?.level?.value;
-      const level = rawLevel === undefined || rawLevel === null || String(rawLevel).trim() === ""
-        ? NaN : Number(rawLevel);
+      const parsed = Number(rawLevel);
+      const level = String(rawLevel ?? "").trim() && Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
       const ac = actor?.system?.attributes?.ac?.value;
       const hp = actor?.system?.attributes?.hp ?? {};
       const value = Number(hp.value);
@@ -69,7 +70,8 @@ export async function buildWarbandDisplay(sheet, warbands, groupData, boats, bas
       }
       return {
         ...warband,
-        levelLabel: Number.isInteger(level) && level >= 0 ? level : "-",
+        level,
+        levelLabel: level ?? "-",
         acLabel: ac === undefined || ac === null || String(ac).trim() === "" ? "-" : ac,
         hp: {
           known: hasHp,
@@ -87,15 +89,11 @@ export async function buildWarbandDisplay(sheet, warbands, groupData, boats, bas
   }
 
 
-export async function buildAssetSummary(sheet, data) {
+export function buildAssetSummary(data) {
     const hirelingWeeklySalary = 1;
-    const warbands = await Promise.all(data.warbands.entries.map(async warband => {
-      const actor = warband.available ? await sheet._resolveLinkedActor(warband.uuid, "NPC") : null;
-      const rawLevel = actor?.system?.level?.value;
-      const level = rawLevel === undefined || rawLevel === null || String(rawLevel).trim() === ""
-        ? NaN
-        : Number(rawLevel);
-      const hasWages = Number.isInteger(level) && level >= 0
+    const warbands = data.warbands.entries.map(warband => {
+      const level = warband.level;
+      const hasWages = Number.isInteger(level)
         && !warband.deployments.some(entry => entry.kind === "unknown");
       // Each destination can contain multiple units; only its own Granary discounts those units.
       const weeklyWages = hasWages ? warband.deployments.reduce((total, entry) => (
@@ -109,7 +107,7 @@ export async function buildAssetSummary(sheet, data) {
         detail: hasWages ? `Level ${level} · ${weeklyWages} gp/week` : "Wages unavailable",
         assignments: [{ label: "Assignment", text: warband.deployments.map(entry => entry.label).join("; ") }],
       };
-    }));
+    });
     const hirelingSalaries = data.hirelings.entries.length * hirelingWeeklySalary;
     const warbandWages = warbands.reduce((total, warband) => total + (warband.weeklyWages ?? 0), 0);
     const categories = [
@@ -162,14 +160,14 @@ export async function buildAssetSummary(sheet, data) {
   }
 
 
-export async function buildGroupActorLinks(sheet, groupData, kind) {
+export async function buildGroupActorLinks(sheet, groupData, kind, resolveActor) {
     const definition = GROUP_ACTOR_LINKS[kind];
     const entries = [];
     for (const uuid of groupData[kind]) {
-      const card = await sheet._buildLinkedActorCard(uuid, definition.type, definition.label);
+      const card = await sheet._buildLinkedActorCard(uuid, definition.type, definition.label, resolveActor);
       if (kind === "boats") {
         card.passengerCapacity = BOAT_PASSENGER_CAPACITY;
-        const linkedBoat = card.available ? await sheet._resolveLinkedActor(uuid, definition.type) : null;
+        const linkedBoat = card.available ? await sheet._resolveLinkedActor(uuid, definition.type, resolveActor) : null;
         if (linkedBoat?.type === BOAT_ACTOR_TYPE) {
           const crew = getBoatCrew(linkedBoat);
           card.isBoatActor = true;
@@ -185,9 +183,9 @@ export async function buildGroupActorLinks(sheet, groupData, kind) {
           card.ac = linkedBoat.system?.attributes?.ac?.value ?? 0;
           card.cargo = buildGearInventoryData(linkedBoat.items, linkedBoat.system?.cargoCapacity);
           card.assignmentSections = [{ kind: "crew", label: "Crew", hasEntries: crew.length > 0,
-            entries: await Promise.all(crew.map(async entry => ({
-              ...await sheet._buildLinkedActorCard(entry.actorUuid, ["Player", "NPC"], "crew member"), quantity: entry.quantity ?? 1,
-            }))),
+            entries: await mapRenderEntries(crew, async entry => ({
+              ...await sheet._buildLinkedActorCard(entry.actorUuid, ["Player", "NPC"], "crew member", resolveActor), quantity: entry.quantity ?? 1,
+            })),
           }];
           entries.push(card);
           continue;
@@ -200,7 +198,7 @@ export async function buildGroupActorLinks(sheet, groupData, kind) {
           const assigned = [];
           for (const entry of assignment[assignmentKind]) {
             assigned.push({
-              ...await sheet._buildLinkedActorCard(entry.actorUuid, passenger ? ["Player", "NPC"] : "NPC", passenger ? "passenger" : assignmentKind === "crew" ? "crew member" : "warband"),
+              ...await sheet._buildLinkedActorCard(entry.actorUuid, passenger ? ["Player", "NPC"] : "NPC", passenger ? "passenger" : assignmentKind === "crew" ? "crew member" : "warband", resolveActor),
               quantity: entry.quantity,
             });
           }
@@ -212,12 +210,11 @@ export async function buildGroupActorLinks(sheet, groupData, kind) {
             hasEntries: assigned.length > 0,
           });
         }
-        const boat = card.available ? await sheet._resolveLinkedActor(uuid, "NPC") : null;
         card.crewSlotsUsed = getBoatCrewSlots(assignment);
-        card.crewSlotCapacity = sheet._getBoatCrewCapacity(boat);
+        card.crewSlotCapacity = sheet._getBoatCrewCapacity(linkedBoat);
         card.minimumCrew = crewMinimum(card.crewSlotCapacity);
         card.shortCrew = card.available && card.crewSlotsUsed < card.minimumCrew;
-        card.effectiveSpeed = boatSpeed(boat?.system?.move, card.shortCrew);
+        card.effectiveSpeed = boatSpeed(linkedBoat?.system?.move, card.shortCrew);
         card.crewSlotsRemaining = Math.max(0, card.crewSlotCapacity - card.crewSlotsUsed);
         card.crewSlotsOver = Math.max(0, card.crewSlotsUsed - card.crewSlotCapacity);
         card.overCapacity = card.available && card.crewSlotsOver > 0;

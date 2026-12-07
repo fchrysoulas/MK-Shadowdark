@@ -83,6 +83,65 @@ function setup(initial = {}) {
   return { sheet, actor, documents, warnings, saves, linkedActor, event, cardEvent, boatEvent };
 }
 
+test("full Group renders resolve each actor once and refresh roster permissions, inventory, activities and payroll", async () => {
+  const members = ["F", "E", "D", "C", "B", "A"].map(name => `Actor.${name}`);
+  const f = setup({
+    members, activeMembers: members,
+    camping: { activities: { keepWatch: { actorUuids: members } } },
+    travel: { activities: { lookout: { actorUuids: members } } },
+    warbands: ["Actor.company"], boats: ["Actor.boat"], bastions: ["Actor.keep"],
+    boatAssignments: [{ actorUuid: "Actor.boat", passengers: [{ actorUuid: "Actor.A" }],
+      warbands: [{ actorUuid: "Actor.company", quantity: 2 }] }],
+  });
+  game.user = { id: "player", isGM: false };
+  const resolutions = [], classReads = [];
+  globalThis.fromUuid = async uuid => { resolutions.push(uuid); return f.documents.get(uuid); };
+  for (const uuid of members) {
+    const actor = f.linkedActor(uuid.slice(6), "Player");
+    actor.getClass = async () => { classReads.push(uuid); return { name: actor.className ?? "Fighter" }; };
+  }
+  const hero = f.documents.get("Actor.A");
+  hero.isOwner = true;
+  const company = f.linkedActor("company");
+  company.system.level = { value: 2 };
+  f.linkedActor("boat");
+  f.linkedActor("keep", "mk-shadowdark.bastion");
+  const render = async () => {
+    resolutions.length = classReads.length = 0;
+    const { mk } = await f.sheet.getData();
+    assert.deepEqual(resolutions.toSorted(), [...f.documents.keys()].sort());
+    assert.deepEqual(classReads.toSorted(), members.toSorted());
+    return mk;
+  };
+  const first = await render();
+  assert.deepEqual(first.members.map(member => member.name), ["A", "B", "C", "D", "E", "F"]);
+  assert.equal(first.members[0].canAssign, true);
+  assert.equal(first.assets.wages.total, 12);
+  assert.equal(first.activeTorches.count, 0);
+  assert.deepEqual(first.travel.activities.find(row => row.key === "lookout").assigned.map(actor => actor.uuid), members);
+
+  hero.isOwner = false;
+  hero.system.attributes.hp.value = 3;
+  hero.className = "Wizard";
+  hero.items = [{ id: "torch", name: "Torch", system: { isPhysical: true, quantity: 1,
+    slots: { per_slot: 1, slots_used: 1 }, light: { isSource: true, active: true } } }];
+  company.system.level.value = 3;
+  f.actor.getFlag().activeMembers = members.filter(uuid => uuid !== "Actor.F");
+  const second = await render();
+  assert.equal(second.partyCount, 5);
+  assert.equal(second.members.at(-1).isActivePartyMember, false);
+  assert.equal(second.members[0].hp.value, 3);
+  assert.equal(second.members[0].slots.total, 1);
+  assert.equal(second.activeTorches.entries[0].ownerName, "A");
+  assert.equal(second.assets.wages.total, 18);
+  for (const [activities, key] of [[second.camping.activities, "keepWatch"], [second.travel.activities, "lookout"]]) {
+    const assigned = activities.find(row => row.key === key).assigned.find(actor => actor.uuid === hero.uuid);
+    assert.equal(assigned.className, "Wizard");
+    assert.equal(assigned.canRoll, false);
+  }
+  assert.equal(f.saves.length, 0);
+});
+
 test("Summary lists group companions, linked assets and boat assignments without saving flags", async () => {
   const f = setup({
     members: ["Actor.hero", "Actor.resting"], activeMembers: ["Actor.hero"],

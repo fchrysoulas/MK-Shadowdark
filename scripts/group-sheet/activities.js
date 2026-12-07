@@ -560,7 +560,8 @@ function buildActivityMemberRoster(groupData, members = [], kind = ACTIVITY_KIND
   });
 }
 
-async function buildActivities(groupData, members = [], kind = ACTIVITY_KIND_CAMPING) {
+async function buildActivities(groupData, members = [], kind = ACTIVITY_KIND_CAMPING,
+  { resolveActor = resolveActorFromUuid, getClassName = getActorClassName } = {}) {
   const result = [];
   const membersByUuid = new Map(members.map(member => [member.uuid, member]));
   const activities = getActivitiesForKind(kind);
@@ -582,14 +583,14 @@ async function buildActivities(groupData, members = [], kind = ACTIVITY_KIND_CAM
           className: member.className, canRoll: member.canAssign });
         continue;
       }
-      const assignedActor = await resolveActorFromUuid(uuid);
+      const assignedActor = await resolveActor(uuid);
       if (!assignedActor) continue;
 
       assigned.push({
         uuid: assignedActor.uuid,
         name: assignedActor.name,
         img: assignedActor.img,
-        className: await getActorClassName(assignedActor),
+        className: await getClassName(assignedActor),
         canRoll: canUserControlActor(assignedActor),
       });
     }

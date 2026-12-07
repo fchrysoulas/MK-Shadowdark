@@ -1,4 +1,5 @@
 import { DEFAULT_PROFILES, MODULE_ID, SETTINGS } from "./constants.js";
+import { getRenownBonus, hasDoubleOnes, isRenownCharacter, renownRulesEnabled } from "../../libs/renown-rules.js";
 import {
   activeGmIds,
   currentScene,
@@ -10,8 +11,9 @@ import {
   warn,
 } from "./helpers.js";
 
-export async function evaluateRoll(formula, flavor = "") {
-  const roll = await new Roll(String(formula || "1")).evaluate();
+export async function evaluateRoll(formula, flavor = "", { native = false } = {}) {
+  const pending = native && typeof Roll.create === "function" ? Roll.create(String(formula || "1")) : new Roll(String(formula || "1"));
+  const roll = await pending.evaluate();
 
   if (setting(SETTINGS.showDice3d, false) && game.dice3d?.showForRoll) {
     try {
@@ -335,24 +337,30 @@ export async function rollReaction(profile, encounter, options = {}) {
 
   let actor = null;
   let chaModifier = 0;
-  if (options.addReactionCha && options.reactionActorUuid) {
+  const recognized = renownRulesEnabled() && options.reactionRecognized === true;
+  if ((options.addReactionCha || recognized) && options.reactionActorUuid) {
     actor = await resolveUuid(options.reactionActorUuid);
-    if (actor?.documentName === "Actor" && actor.type === "Player") {
-      chaModifier = Number(actor.system?.abilities?.cha?.mod ?? 0);
+    if (actor?.documentName === "Actor" && isRenownCharacter(actor)) {
+      chaModifier = options.addReactionCha ? Number(actor.system?.abilities?.cha?.mod ?? 0) : 0;
+      if (!Number.isFinite(chaModifier)) chaModifier = 0;
     } else {
       actor = null;
     }
   }
 
   const baseFormula = String(profile.outcomes?.reaction?.formula ?? "2d6");
-  const formula = chaModifier ? `${baseFormula} ${chaModifier >= 0 ? "+" : "-"} ${Math.abs(chaModifier)}` : baseFormula;
-  const roll = await evaluateRoll(formula, "Reaction");
+  const renownBonus = recognized && actor ? getRenownBonus(actor) : 0;
+  let formula = chaModifier ? `${baseFormula} ${chaModifier >= 0 ? "+" : "-"} ${Math.abs(chaModifier)}` : baseFormula;
+  if (renownBonus) formula += ` + ${renownBonus}`;
+  const roll = await evaluateRoll(formula, "Reaction", { native: true });
+  const naturalHostile = renownRulesEnabled() && hasDoubleOnes(roll);
+  if (typeof options.onReactionRoll === "function") options.onReactionRoll(roll);
   const total = rollTotal(roll, 0);
   const tableUuid = String(profile.auxiliaryTables?.reaction ?? "");
 
   let mapped = null;
   let tableName = "";
-  if (tableUuid) {
+  if (tableUuid && !naturalHostile) {
     const table = await resolveUuid(tableUuid);
     if (table?.documentName === "RollTable") {
       const results = Array.from(table.getResultsForRoll?.(total) ?? []);
@@ -362,6 +370,7 @@ export async function rollReaction(profile, encounter, options = {}) {
     }
   }
   mapped ??= mappingForTotal(profile.outcomes?.reaction?.results, total);
+  if (naturalHostile) mapped = { label: "Hostile", disposition: "hostile" };
 
   return {
     label: mapped?.label ?? String(total),
@@ -371,6 +380,7 @@ export async function rollReaction(profile, encounter, options = {}) {
     actorUuid: actor?.uuid ?? "",
     actorName: actor?.name ?? "",
     chaModifier,
+    renownBonus, recognized: Boolean(recognized && actor), naturalHostile,
     revealsPosition: Boolean(actor),
     tableUuid,
     tableName,
@@ -504,7 +514,7 @@ export async function buildEncounterData({
     String(encounter.metadata?.awareness ?? options.awareness ?? profile.awareness?.default ?? "determine")
   );
   const morale = await buildMoraleInfo(profile, encounter);
-  const disposition = String(encounter.metadata?.disposition ?? deriveDisposition(reaction));
+  const disposition = reaction.naturalHostile ? "hostile" : String(encounter.metadata?.disposition ?? deriveDisposition(reaction));
   const danger = dangerDefinition(profile, dangerLevel);
 
   return {
@@ -537,6 +547,7 @@ export async function buildEncounterData({
       reactionMode: String(options.reactionMode ?? "roll"),
       reactionActorUuid: String(options.reactionActorUuid ?? ""),
       addReactionCha: Boolean(options.addReactionCha),
+      reactionRecognized: options.reactionRecognized === true,
       rollIntent: intentEnabled,
     },
   };

@@ -3,7 +3,6 @@ function option(id, dc, starred, label, description) {
 }
 
 const scroll = () => option("scroll", 15, true, "Create a scroll", "Create a scroll of one spell you know of tier 3 or less.");
-const potion = () => option("potion", 18, true, "Create a potion", "Create one potion from a spell you know of tier 3 or less.");
 const healing = () => option("healing", 18, true, "Potion of Healing", "Create a Potion of Healing.");
 const wand = () => option("wand", 20, true, "Create a wand", "Create a wand of a spell you know of tier 3 or less. You can't create a new wand of the same spell until the prior wand breaks.");
 
@@ -14,8 +13,9 @@ const DOWNTIME_ACTIVITIES = [
     groups: [{
       id: "wis", label: "WIS Check", abilities: ["wis"],
       options: [
-        option("favor", 9, true, "Gain favor with a local cult", "The GM decides how the deed affects your narrative reputation with that church."),
-        option("strengthening", 15, true, "Spiritual strengthening", "You gain 1 XP."),
+        option("favor", 9, true, "Gain favor with a local church", "Your renown increases by 1 point."),
+        option("strengthening", 12, true, "Spiritual strengthening", "You gain 2 XP."),
+        option("pray", 15, true, "Pray to the Gods", "Gain a blessing from them."),
         option("insight", 20, true, "Find personal insight", "Reroll one prior talent roll.")
       ]
     }]
@@ -32,7 +32,7 @@ const DOWNTIME_ACTIVITIES = [
           option("local-rumor", 12, true, "Gain a local rumor", "Gain a local rumor."),
           option("extortion", 15, false, "Extortion", "Increase the value of your next sale by 25%, or reduce the cost of your next purchase by 25%."),
           option("hide-out", 18, false, "Hide out", "Escape from a major crime."),
-          option("world-rumor", 20, true, "Gain a world rumor", "Gain a world rumor."),
+          option("world-rumor", 18, true, "Gain a world rumor", "Gain a world rumor."),
           option("seed-rumor", 20, true, "Seed a rumor", "Seed a rumor.")
         ]
       },
@@ -77,12 +77,12 @@ const DOWNTIME_ACTIVITIES = [
     id: "research", title: "Magical Research", facility: "Library",
     description: "Studying spells, praying to the gods, or consulting oracles. Available to spellcasters.",
     groups: [
-      { id: "int", label: "INT Spellcasters", abilities: ["int"], casterAbility: "int", options: [scroll(), potion(), wand()] },
+      { id: "int", label: "INT Spellcasters", abilities: ["int"], casterAbility: "int", options: [scroll(), wand()] },
       {
         id: "wis", label: "WIS Spellcasters", abilities: ["wis"], casterAbility: "wis",
-        options: [scroll(), option("trade", 15, true, "Trade a spell", "Trade one spell you know for another of the same tier."), potion(), healing(), wand()]
+        options: [scroll(), option("trade", 15, true, "Trade a spell", "Trade one spell you know for another of the same tier."), healing(), wand()]
       },
-      { id: "cha", label: "CHA Spellcasters", abilities: ["cha"], casterAbility: "cha", options: [scroll(), potion(), healing(), wand()] }
+      { id: "cha", label: "CHA Spellcasters", abilities: ["cha"], casterAbility: "cha", options: [scroll(), healing(), wand()] }
     ]
   },
   {
@@ -109,6 +109,14 @@ function getDowntimeGoldCost(actor, entry) {
   return Number.isSafeInteger(level) && level >= 0 && Number.isSafeInteger(level * 10) ? level * 10 : null;
 }
 
+function getDowntimeAbility(actor, group) {
+  const score = ability => {
+    const value = Number(actor?.system?.abilities?.[ability]?.value ?? NaN);
+    return Number.isFinite(value) ? value : -Infinity;
+  };
+  return group.abilities.reduce((best, ability) => score(ability) > score(best) ? ability : best);
+}
+
 async function getDowntimeProfile(actor) {
   let actorClass = null;
   try {
@@ -123,7 +131,7 @@ async function getDowntimeProfile(actor) {
   return { hitDie, casterAbility };
 }
 
-function isDowntimeEligible(entry, profile) {
+function isDowntimeEligible(entry, profile = {}) {
   if (!entry) return false;
   if (entry.group.hitDie) {
     return entry.group.hitDie === 8 ? profile.hitDie >= 8 : profile.hitDie === entry.group.hitDie;
@@ -133,5 +141,5 @@ function isDowntimeEligible(entry, profile) {
 
 export {
   DOWNTIME_ACTIVITIES, DOWNTIME_OPTIONS, getDowntimeOption,
-  getDowntimeGoldCost, getDowntimeProfile, isDowntimeEligible
+  getDowntimeAbility, getDowntimeGoldCost, getDowntimeProfile, isDowntimeEligible
 };

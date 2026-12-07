@@ -51,3 +51,10 @@ test("encounter footer is omitted when no Scene name exists", () => {
   assert.doesNotMatch(html, /mk-sd-encounter-footer/);
   assert.doesNotMatch(html, /Legacy Hidden Profile/);
 });
+
+test("reaction cards explain recognized Renown and natural hostile results", () => {
+  const recognized = renderEncounterCard(encounterData({ reaction: { label: "Friendly", actorName: "Hero", chaModifier: 0, recognized: true, renownBonus: 3 } }));
+  assert.match(recognized, /\+3 Renown \(recognized\)/);
+  const natural = renderEncounterCard(encounterData({ reaction: { label: "Hostile", naturalHostile: true } }));
+  assert.match(natural, /double 1s: Hostile/);
+});

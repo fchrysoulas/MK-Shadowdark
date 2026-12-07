@@ -1,0 +1,4 @@
+.mk-renown-bonus { flex: 0 0 auto; width: auto; min-height: 0; height: auto; margin: 0 0 0 0.4em; padding: 0 0.3em; font-size: 0.85em; line-height: 1.4; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 3px; }
+.mk-renown-dialog label { display: flex; align-items: center; gap: 0.5em; margin: 0.5em 0; }
+.mk-renown-dialog label select { flex: 1; }
+.mk-renown-dialog table td, .mk-renown-dialog table th { padding: 0.4em; text-align: left; vertical-align: top; }

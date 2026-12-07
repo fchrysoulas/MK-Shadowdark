@@ -1,10 +1,9 @@
 import { onCharacterSheetRender } from "../libs/sheet-render-adapter.js";
 import { getDtp } from "../libs/downtime-resources.js";
-import { openCarousingMenu } from "../carousing/carousing.js";
 import { canSpendDtp, getGold, getPartyGroups, getSkillTeachers, getPersonalSpendUpdate, getDowntimePayment, payDowntime } from "./payments.js";
 import {
   DOWNTIME_ACTIVITIES, DOWNTIME_OPTIONS, getDowntimeOption,
-  getDowntimeGoldCost, getDowntimeProfile, isDowntimeEligible
+  getDowntimeAbility, getDowntimeGoldCost, getDowntimeProfile, isDowntimeEligible
 } from "./activities.js";
 
 const MODULE_ID = "mk-shadowdark";
@@ -112,6 +111,7 @@ function refreshDowntimeMenu(actor, profile, form) {
   for (const option of form.elements.skillTeacher?.options ?? []) {
     if (!option.value) continue;
     const teacher = teachers.get(option.value);
+    option.hidden = !teacher;
     option.disabled = !teacher || getDtp(teacher) < 1;
     option.textContent = teacher ? localize("teacherOption", { teacher: teacher.name, dtp: getDtp(teacher) }) : localize("teacherUnavailable");
   }
@@ -142,33 +142,31 @@ function buildDowntimeMenu(actor, profile) {
       </select></label>` : ""}
     <p>${escapeHtml(localize("rules"))}</p>
     <p class="mk-dtp-note">${escapeHtml(localize("outcomes"))}</p>
-    <details><summary>Carousing* <span>Tavern</span></summary>
-      <label class="mk-dtp-option"><input type="radio" name="activity" value="carousing" required>
-        <span><strong>Carousing*</strong><span>${escapeHtml(localize("carousingRules"))}</span></span>
-      </label>
-    </details>
-    ${DOWNTIME_ACTIVITIES.map(activity => `<details>
+    ${DOWNTIME_ACTIVITIES.map(activity => {
+      const activityGroups = activity.groups.filter(group => isDowntimeEligible({ group }, profile));
+      if (!activityGroups.length) return "";
+      return `<details>
       <summary>${escapeHtml(activity.title)} <span>${escapeHtml(activity.facility)}</span></summary>
       <p>${escapeHtml(activity.description)}</p>
       ${activity.id === "skills" ? buildSkillTeacherSelector(actor) : ""}
-      ${activity.groups.map(group => {
+      ${activityGroups.map(group => {
         const entries = DOWNTIME_OPTIONS.filter(entry => entry.activity === activity && entry.group === group);
-        const eligible = isDowntimeEligible(entries[0], profile);
+        const selectedAbility = getDowntimeAbility(actor, group);
         return `<section class="mk-dtp-group"><h4>${escapeHtml(group.label)}</h4>
-          ${!eligible ? `<p class="mk-dtp-note">${escapeHtml(localize("classRequired"))}</p>` : ""}
           ${group.abilities.length > 1 ? `<label class="mk-dtp-ability">${escapeHtml(localize("ability"))}
-            <select name="ability-${activity.id}-${group.id}">${group.abilities.map(ability => `<option value="${ability}">${ability.toUpperCase()}</option>`).join("")}</select></label>` : ""}
+            <select name="ability-${activity.id}-${group.id}">${group.abilities.map(ability => `<option value="${ability}"${ability === selectedAbility ? " selected" : ""}>${ability.toUpperCase()}</option>`).join("")}</select></label>` : ""}
           ${entries.map(entry => {
             const affordable = Boolean(getDowntimePayment(actor, entry));
-            return `<label class="mk-dtp-option${!eligible || !affordable ? " is-unavailable" : ""}">
-              <input type="radio" name="activity" value="${entry.id}" required${!canSpend || !eligible || !affordable ? " disabled" : ""}>
+            return `<label class="mk-dtp-option${!affordable ? " is-unavailable" : ""}">
+              <input type="radio" name="activity" value="${entry.id}" required${!canSpend || !affordable ? " disabled" : ""}>
               <span><strong>DC ${entry.dc}${entry.starred ? "*" : ""} · ${escapeHtml(entry.label)}</strong>
                 <span>${escapeHtml(entry.description)}</span>
                 <small>${escapeHtml(downtimeCostLabel(actor, entry))}</small></span>
             </label>`;
           }).join("")}</section>`;
       }).join("")}
-    </details>`).join("")}
+    </details>`;
+    }).join("")}
   </div>`;
 }
 
@@ -255,16 +253,13 @@ async function openDowntimeMenu(actor) {
         callback: async (_event, button) => {
           const form = button.form;
           try {
-            if (form.elements.activity?.value === "carousing") await openCarousingMenu(actor);
-            else {
-              const entry = getDowntimeOption(form.elements.activity?.value);
-              if (!entry) return;
-              const ability = form.elements[`ability-${entry.activity.id}-${entry.group.id}`]?.value ?? entry.group.abilities[0];
-              await performDowntime(actor, entry.id, ability, {
-                groupUuid: form.elements.partyGroup?.value ?? "",
-                teacherUuid: entry.id === "skills-int-learn" ? form.elements.skillTeacher?.value ?? "" : ""
-              });
-            }
+            const entry = getDowntimeOption(form.elements.activity?.value);
+            if (!entry) return;
+            const ability = form.elements[`ability-${entry.activity.id}-${entry.group.id}`]?.value ?? getDowntimeAbility(actor, entry.group);
+            await performDowntime(actor, entry.id, ability, {
+              groupUuid: form.elements.partyGroup?.value ?? "",
+              teacherUuid: entry.id === "skills-int-learn" ? form.elements.skillTeacher?.value ?? "" : ""
+            });
           } finally {
             // Update resources in place so expanded categories, choices and scroll stay intact.
             refreshDowntimeMenu(actor, profile, form);

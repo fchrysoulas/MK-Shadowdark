@@ -243,7 +243,10 @@ function installDowntimeDialog() {
       }
       for (const activity of DOWNTIME_ACTIVITIES) {
         for (const group of activity.groups) {
-          if (group.abilities.length > 1) elements[`ability-${activity.id}-${group.id}`] = { value: group.abilities[0] };
+          const selector = config.content.match(new RegExp(`<select name="ability-${activity.id}-${group.id}">([\\s\\S]*?)</select>`))?.[1];
+          if (selector) elements[`ability-${activity.id}-${group.id}`] = {
+            value: selector.match(/<option value="([^"]+)" selected>/)?.[1] ?? group.abilities[0]
+          };
         }
       }
       this.form = {
@@ -264,29 +267,30 @@ function installDowntimeDialog() {
       if (this.options.form?.closeOnSubmit !== false) this.close();
     }
   }
-  globalThis.foundry = { applications: { api: { DialogV2: DowntimeDialog } } };
+  globalThis.foundry = { utils: { deepClone: structuredClone }, applications: { api: { DialogV2: DowntimeDialog } } };
   return DowntimeDialog;
 }
 
-test("the menu starts with every category collapsed and contains 32 checks plus Carousing", () => {
+test("the menu starts collapsed and contains only eligible checks without Carousing", () => {
   assert.equal(DOWNTIME_ACTIVITIES.length, 5);
-  assert.equal(DOWNTIME_OPTIONS.length, 32);
-  assert.equal(new Set(DOWNTIME_OPTIONS.map(entry => entry.id)).size, 32);
+  assert.equal(DOWNTIME_OPTIONS.length, 30);
+  assert.equal(new Set(DOWNTIME_OPTIONS.map(entry => entry.id)).size, 30);
   assert.deepEqual(DOWNTIME_ACTIVITIES.map(activity => activity.facility), ["Temple", "Tavern", "Barracks", "Library", "Trainer"]);
   assert.equal(DOWNTIME_OPTIONS.filter(entry => !entry.starred).length, 4);
-  assert.deepEqual(DOWNTIME_OPTIONS.filter(entry => entry.activity.id === "spiritualism").map(entry => entry.dc), [9, 15, 20]);
+  assert.deepEqual(DOWNTIME_OPTIONS.filter(entry => entry.activity.id === "spiritualism").map(entry => entry.dc), [9, 12, 15, 20]);
   assert.deepEqual(DOWNTIME_OPTIONS.filter(entry => entry.activity.id === "martial").map(entry => entry.dc), [15, 18, 12, 15, 9, 12, 15]);
   assert.equal(getDowntimeOption("missing"), null);
   setUser(true);
   const html = buildDowntimeMenu(downtimeActor(), { hitDie: 6, casterAbility: "wis" });
-  assert.equal((html.match(/type="radio"/g) ?? []).length, 33);
-  assert.equal((html.match(/<details\b/g) ?? []).length, 6);
+  assert.equal((html.match(/type="radio"/g) ?? []).length, 20);
+  assert.equal((html.match(/<details\b/g) ?? []).length, 5);
   assert.doesNotMatch(html, /<details\b[^>]*\bopen\b/);
-  assert.match(html, /value="carousing" required/);
+  assert.doesNotMatch(html, /Carousing|carousing/);
+  assert.doesNotMatch(html, /global-rumor|Gain a global rumor/);
   assert.doesNotMatch(html, /type="checkbox"|name="requirements"/);
   assert.ok(html.includes("Test &lt;Cleric&gt;"));
   assert.ok(html.includes('value="research-wis-healing" required>'));
-  assert.ok(html.includes('value="research-int-scroll" required disabled>'));
+  assert.doesNotMatch(html, /research-int-|research-cha-|martial-d4-|martial-d8-/);
   assert.ok(html.includes('name="ability-martial-d6"'));
 });
 
@@ -294,7 +298,7 @@ test("new Skulduggery rumors use CHA at their listed DCs and pay starred activit
   setUser(false);
   for (const [id, dc, label] of [
     ["local-rumor", 12, "Gain a local rumor"],
-    ["world-rumor", 20, "Gain a world rumor"],
+    ["world-rumor", 18, "Gain a world rumor"],
     ["seed-rumor", 20, "Seed a rumor"]
   ]) {
     const actor = downtimeActor();
@@ -311,6 +315,103 @@ test("new Skulduggery rumors use CHA at their listed DCs and pay starred activit
     assert.equal(getDtp(actor), 4);
     assert.equal(actor.system.coins.gp, 70);
     assert.equal(actor.writes.length, 1);
+  }
+});
+
+test("prayer uses a DC 15 WIS check for a blessing and charges the starred gold fee", async () => {
+  setUser(false);
+  const actor = downtimeActor();
+  const calls = nativeDowntime();
+  assert.equal(await performDowntime(actor, "spiritualism-wis-pray", "wis"), true);
+  assert.equal(calls.dialogs[0].check.stat, "wis");
+  assert.equal(calls.rolls[0].dc, 15);
+  assert.equal(getDtp(actor), 4);
+  assert.equal(actor.system.coins.gp, 70);
+  assert.equal(calls.messages[0].data.flags["mk-shadowdark"].downtime.gold, 30);
+  assert.match(calls.messages[0].data.flavor, /Pray to the Gods/);
+  assert.match(calls.messages[0].data.flavor, /Gain a blessing from them/);
+  const withoutGold = downtimeActor({ gp: 0 });
+  assert.equal(await performDowntime(withoutGold, "spiritualism-wis-pray", "wis"), false);
+  assert.equal(withoutGold.writes.length, 0);
+  assert.equal(calls.dialogs.length, 1, "unaffordable prayer cannot open another check");
+});
+
+test("Spiritual Strengthening succeeds at DC 12 and reports 2 XP while keeping the starred fee", async () => {
+  setUser(false);
+  for (const total of [11, 12]) {
+    const actor = downtimeActor();
+    const calls = nativeDowntime({ total });
+    assert.equal(await performDowntime(actor, "spiritualism-wis-strengthening", "wis"), true);
+    assert.equal(calls.dialogs[0].check.stat, "wis");
+    assert.equal(calls.rolls[0].dc, 12);
+    assert.equal(calls.messages[0].data.flags["mk-shadowdark"].downtime.success, total === 12);
+    assert.equal(calls.messages[0].data.flavor.includes("You gain 2 XP."), total === 12);
+    assert.equal(getDtp(actor), 4);
+    assert.equal(actor.system.coins.gp, 70);
+  }
+});
+
+test("training displays only the matching class HD tier and preselects the highest allowed stat", async () => {
+  setUser(true);
+  for (const hitDie of [4, 6, 8, 10, 12]) {
+    const actor = downtimeActor({ hitPoints: `1d${hitDie}` });
+    for (const best of ["int", "str", "dex"]) {
+      actor.system.abilities = Object.fromEntries(["int", "str", "dex", "wis"].map(ability => [ability, { value: ability === "wis" ? 20 : ability === best ? 17 : 10 }]));
+      const html = buildDowntimeMenu(actor, await getDowntimeProfile(actor));
+      const tier = Math.min(hitDie, 8);
+      assert.match(html, new RegExp(`name="ability-martial-d${tier}"`));
+      for (const other of [4, 6, 8].filter(value => value !== tier)) assert.ok(!html.includes(`martial-d${other}-`));
+      const selector = html.match(/<select name="ability-martial-d\d+">([\s\S]*?)<\/select>/)[1];
+      assert.ok(selector.includes(`<option value="${best}" selected>`));
+      assert.equal((selector.match(/ selected/g) ?? []).length, 1);
+      assert.doesNotMatch(selector, /disabled/, "the preselected check ability remains editable");
+    }
+  }
+});
+
+test("Magical Research is hidden for noncasters and filtered to the class casting ability without general potions", async () => {
+  setUser(true);
+  for (const casterAbility of ["", "int", "wis", "cha"]) {
+    const actor = downtimeActor({ casterAbility });
+    const html = buildDowntimeMenu(actor, await getDowntimeProfile(actor));
+    assert.equal(html.includes("Magical Research"), Boolean(casterAbility));
+    for (const stat of ["int", "wis", "cha"]) {
+      assert.equal(html.includes(`research-${stat}-scroll`), stat === casterAbility);
+      assert.equal(getDowntimeOption(`research-${stat}-potion`), null);
+    }
+    assert.doesNotMatch(html, /Create a potion/);
+    assert.equal(html.includes("Potion of Healing"), ["wis", "cha"].includes(casterAbility));
+  }
+  const html = buildDowntimeMenu(downtimeActor(), await getDowntimeProfile({}));
+  assert.doesNotMatch(html, /Magical Research|Martial Training/);
+});
+
+test("the native training prompt starts on the highest stat and supports an explicit override", async () => {
+  setUser(false);
+  const actor = downtimeActor();
+  actor.system.abilities = { int: { value: 9 }, str: { value: 12 }, dex: { value: 17 } };
+  const calls = nativeDowntime();
+  installDowntimeDialog();
+  try {
+    const dialog = await openDowntimeMenu(actor);
+    assert.equal(dialog.form.elements["ability-martial-d6"].value, "dex");
+    dialog.select("martial-d6-bonus");
+    await dialog.press("attempt");
+    assert.equal(calls.dialogs[0].check.stat, "dex");
+    dialog.form.elements["ability-martial-d6"].value = "str";
+    await dialog.press("attempt");
+    assert.equal(calls.dialogs[1].check.stat, "str");
+  } finally { delete globalThis.foundry; }
+});
+
+test("removed potion creation cannot open a check or spend resources for any casting ability", async () => {
+  setUser(false);
+  for (const ability of ["int", "wis", "cha"]) {
+    const actor = downtimeActor({ casterAbility: ability });
+    const calls = nativeDowntime();
+    assert.equal(await performDowntime(actor, `research-${ability}-potion`, ability), false);
+    assert.equal(calls.dialogs.length, 0);
+    assert.equal(actor.writes.length, 0);
   }
 });
 
@@ -629,7 +730,12 @@ test("Learning Skills teacher selection waives gold, refreshes both DTP balances
   teacher.id = "teacher";
   teacher.uuid = "Actor.teacher";
   teacher.name = "Teacher";
-  game.actors = [actor, teacher];
+  const members = [actor.uuid, teacher.uuid];
+  const party = {
+    uuid: "Actor.party", name: "Party", system: { coins: { gp: 0 } },
+    getFlag: (_scope, key) => key === "isGroup" ? true : key === "group" ? { members } : undefined
+  };
+  game.actors = [actor, teacher, party];
   const calls = nativeDowntime();
   installDowntimeDialog();
   try {
@@ -655,10 +761,15 @@ test("Learning Skills teacher selection waives gold, refreshes both DTP balances
     selector.value = "";
     selector.listeners.change();
     assert.equal(input.disabled, false, "paid training remains an explicit option");
+    members.pop();
+    selector.value = teacher.uuid;
+    selector.listeners.change();
+    assert.equal(option.hidden, true, "a teacher who left the shared group is no longer displayed");
+    assert.equal(input.disabled, true, "an invalid teacher selection cannot silently become paid training");
   } finally { delete globalThis.foundry; }
 });
 
-test("Carousing opens its separate event menu without charging the check activity fee", async () => {
+test("Carousing is absent from Downtime and cannot be submitted as a check activity", async () => {
   setUser(true);
   const actor = downtimeActor();
   globalThis.game.actors = [actor];
@@ -674,9 +785,9 @@ test("Carousing opens its separate event menu without charging the check activit
     const dialog = await openDowntimeMenu(actor);
     dialog.select("carousing");
     await dialog.press("attempt");
-    assert.equal(dialogs, 1);
+    assert.equal(dialogs, 0);
     assert.equal(dialog.closed, false);
-    assert.equal(dialog.form.elements.activity.value, "carousing");
+    assert.equal(dialog.form.elements.activity.value, "");
     assert.ok(dialog.balance.innerHTML.includes("5 DTP · 100 gp"));
     assert.equal(actor.writes.length, 0);
     assert.equal(getDtp(actor), 5);

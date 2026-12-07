@@ -37,11 +37,25 @@ The Character Dashboard and its matching Item sheets are provided by the separat
 | Character Sheet Tweaks | Native sheet enhancements, clearer weapon properties, and configurable styling. |
 | Summary Bar | Compact HP, Luck, ability, rest, and inventory controls, with a sheet-collapse option. |
 | Downtime Points (DTP) | The hourglass button ("Downtime activities" on hover) opens Spiritualism, Skulduggery, Martial Training, Magical Research, and Learning Skills activities through native check dialogs; tracks downtime balances. |
-| Learning Skills | Supports paid trainers or another character as teacher, with DTP costs and shared-treasure payment options where applicable. |
+| Learning Skills | Supports paid trainers or another player character in a shared group as teacher, with DTP costs and shared-treasure payment options where applicable. |
 | Carousing | GM-managed events with individual or group rolls, contributions, automatic XP/DTP/Luck updates, and campaign-time advancement. An interrupted event shows the GM which character updates were confirmed and whether campaign time needs checking. |
 | Weapon Downtime Upgrades | GM controls for weapon-specific hit bonuses, damage bonuses, and damage-die increases. |
 
+The Downtime activities menu excludes Carousing. Spiritualism includes **DC 15* Pray to the Gods** to gain a blessing and **DC 12* Spiritual Strengthening** to gain **2 XP**. Both charge the standard starred fee of **10 gp × PC level**, plus 1 DTP per attempt. Skulduggery does not include the DC 15* global-rumor option. Martial Training shows only the character's class HD tier and preselects the highest of INT, STR, and DEX; the choice remains editable. Magical Research appears only for spellcasters and shows only options for their class's spellcasting ability. The general **Create a potion** option is removed for all spellcasters; the separate **Potion of Healing** option remains for WIS and CHA casters. Learning Skills lists only visible player-character teachers who share a group with the learner; paid trainers remain available.
+
+Spiritualism's **DC 9* Gain favor with a local church** increases your renown by **1 point**. Skulduggery's **Gain a world rumor** is **DC 18*** and charges the standard starred gold fee.
+
 ### Combat and spellcasting
+
+#### Optional Renown rules
+
+Enable **Module Settings → MK-Shadowdark → Renown → Enable Renown Rules** (off by default). The rule uses Shadowdark's native Renown field without a cap. Newly created PCs start at their CHA modifier, including negative values. Existing scores are not reset, and later CHA changes do not recalculate Renown. Each level gained adds 1 Renown in the same actor update; losing a level does not remove Renown.
+
+The Renown box header displays the current **+0 / +1 / +2 / +3 bonus** on both native and Character Dashboard sheets. Click it for tier benefits and controls. The tiers are **3 or less: +0**, **4–7: +1**, **8–11: +2**, and **12+: +3**. The GM can record the listed public honors, extravagant spending, triumphs, humiliations, legal trouble, fashion mistakes, cultural faux pas, and offenses as explicit ±1 events. **Initialize from CHA** offers a confirmation before replacing an existing score. These narrative events are not inferred from inventory purchases, chat text, or carousing outcomes.
+
+The GM can open the separate **Carousing** event window from the Renown controls; it remains absent from the Downtime activities menu. Carousing adds each PC's Renown bonus automatically. A shared roll uses the selected roller's bonus, not the sum of the party's bonuses; DTP eligibility includes the bonus. The event-bonus field does not need to include Renown manually.
+
+Use **Roll reaction** from the Renown rules window, or reroll a reaction on an encounter card. Select the character and explicitly check **Recognized here** to add Renown; CHA is a separate optional modifier. Encounter-service callers may pass `reactionActorUuid` and `reactionRecognized: true`. Natural double 1s on the reaction's 2d6 always produce **Hostile**, even if modifiers or a custom reaction table would otherwise improve the result. Disabling the setting removes the header bonus and leaves native Renown values unchanged.
 
 | Feature | Summary |
 | --- | --- |

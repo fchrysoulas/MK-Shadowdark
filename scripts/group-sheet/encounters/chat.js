@@ -99,13 +99,14 @@ export function encounterMessageData(message) {
 export function renderEncounterCard(data, { publicCard = false } = {}) {
   const periodLabel = data.period === "night" ? "Night" : "Day";
   const disposition = String(data.disposition ?? "neutral");
-  const reactionDetail = data.reaction?.actorName
-    ? `${data.reaction.actorName} ${Number(data.reaction.chaModifier ?? 0) >= 0 ? "+" : ""}${Number(data.reaction.chaModifier ?? 0)} CHA; presence revealed`
+  let reactionDetail = data.reaction?.actorName
+    ? `${data.reaction.actorName} ${Number(data.reaction.chaModifier ?? 0) >= 0 ? "+" : ""}${Number(data.reaction.chaModifier ?? 0)} CHA${data.reaction.recognized ? `; +${Number(data.reaction.renownBonus ?? 0)} Renown (recognized)` : ""}${data.reaction.naturalHostile ? "; double 1s: Hostile" : ""}; presence revealed`
     : data.reaction?.fixed
       ? "Attitude already clear"
       : data.reaction?.skipped
         ? "GM determines attitude from the fiction"
         : "No CHA modifier";
+  if (data.reaction?.naturalHostile && !data.reaction.actorName) reactionDetail += "; double 1s: Hostile";
   const moraleDetail = data.morale?.immune
     ? data.morale.trigger
     : `${data.morale?.trigger ?? "At half strength"}; ${Number(data.morale?.modifier ?? 0) >= 0 ? "+" : ""}${Number(data.morale?.modifier ?? 0)} ${String(data.morale?.ability ?? "wis").toUpperCase()}`;
@@ -259,10 +260,18 @@ export async function rerollEncounterField(message, field) {
     case "intent":
       data[field] = await rollMappedOutcome(profile, field);
       break;
-    case "reaction":
+    case "reaction": {
+      const renown = game.modules?.get?.(MODULE_ID)?.api?.renown;
+      if (renown?.isEnabled?.() && renown.promptReactionOptions) {
+        const selected = await renown.promptReactionOptions(options);
+        if (!selected) return null;
+        Object.assign(options, selected);
+        data.resolutionOptions = options;
+      }
       data.reaction = await rollReaction(profile, data.encounter, options);
       data.disposition = deriveDisposition(data.reaction);
       break;
+    }
     case "treasure":
       data.treasure = await rollTreasure(profile, data.encounter);
       break;

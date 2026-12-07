@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added optional Renown rules (disabled by default): CHA-based starting Renown for new PCs, +1 per level gained, GM-adjudicated ±1 events, uncapped native scores, and the tier bonus in native/custom Renown headers. Existing scores remain unchanged unless the GM explicitly confirms initialization from CHA.
+- Renown rules automatically add individual or selected-group-roller bonuses to carousing, including DTP eligibility. Recognized reaction rolls can add Renown independently of CHA; natural double 1s remain Hostile regardless of modifiers or reaction tables. Header controls and encounter-card reaction rerolls expose the recognition choice.
 - Added GM-only manual wound selection, grouped into Enduring wounds and Other wounds, with explicit locations and finger-loss counts. Players can inspect all injuries but cannot add or remove them.
 - Added a per-character Scars counter before Wounds on the character sheet. Just a Scar increments it; the GM can edit or reset it. Clicking the count-only box opens injury details.
 - Added one active-GM Roll Scar prompt when a Player character drops from positive HP to 0 HP, including unlinked tokens. Healing rearms the prompt; cancellation and reloads do not cause duplicate rolls.
@@ -11,6 +13,11 @@
 
 ### Changed
 
+- Changed Spiritualism's DC 9* favor option to Gain favor with a local church, increasing renown by 1 point.
+- Changed Skulduggery's Gain a world rumor to DC 18*, retaining its standard starred gold fee.
+- Removed Carousing from the Downtime activities menu while retaining its separate event system. Added DC 15* Pray to the Gods (gain a blessing; standard 10 gp per PC level fee) to Spiritualism. Spiritual Strengthening is now DC 12* and grants 2 XP; the DC 15* global-rumor option is removed from Skulduggery.
+- Removed the general DC 18* Create a potion research option for every spellcasting ability, retaining the separate Potion of Healing option for WIS and CHA casters.
+- Downtime now shows only the character's matching Martial Training HD tier, preselects their highest eligible check stat, and hides Magical Research unless their class has a matching spellcasting ability. Learning Skills lists only accessible player characters in a shared group and rechecks membership before charging teacher DTP.
 - Replaced the paperdoll, condition history, and per-location severity progression with independent injury-list entries. Existing injuries, locations, amputations, finger counts, recovery durations, and pending bleed claims migrate without rerolls. The Group Sheet supports multiple injuries at one location.
 - Wound rolls now display Shadowdark's native d100 dice card and total in chat alongside the injury description, preserving native roll data.
 - Crippling Pain applies -1 CON only at every location, without forced item drops or falling prone. Permanent arm, leg, foot, and hand loss applies -1 DEX, -1 STR, and -1 CON, retaining limb-use restrictions without bleeding. Partial finger loss applies -1 DEX; four fingers lost becomes Lost Hand.

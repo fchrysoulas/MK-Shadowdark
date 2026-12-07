@@ -65,12 +65,17 @@ function fixture({ gp = 5, dtp = 3, partyGold = 100, asPlayer = false } = {}) {
     return group;
   };
   const group = addGroup("party");
+  const makeMember = (id, gold) => {
+    const member = makeActor(id, gold);
+    group.flags["mk-shadowdark"].group.members.push(member.uuid);
+    return member;
+  };
   const messages = [];
   globalThis.shadowdark = { dice: {
     rollDialog: async () => true,
     roll: async () => ({ total: 20, toMessage: async data => { messages.push(data); } })
   } };
-  return { gm, player, stranger, actor, group, addGroup, makeActor, messages, warnings };
+  return { gm, player, stranger, actor, group, addGroup, makeActor, makeMember, messages, warnings };
 }
 
 function paymentMessage(f, changes = {}) {
@@ -269,17 +274,18 @@ test("party resources and membership are rechecked after the native roll prompt"
   }
 });
 
-test("Learning Skills lists accessible character teachers, excludes self, NPCs and groups, and marks exhausted teachers", () => {
+test("Learning Skills lists only accessible shared-group player teachers and marks exhausted teachers", () => {
   const f = fixture({ asPlayer: true });
-  const teacher = f.makeActor("Teacher <One>");
+  const teacher = f.makeMember("Teacher <One>");
   teacher.owner = f.stranger.id;
   teacher.observers = [f.player.id];
-  const exhausted = f.makeActor("Exhausted");
+  const exhausted = f.makeMember("Exhausted");
   exhausted.flags["mk-shadowdark"].dtp = 0;
-  const hidden = f.makeActor("Hidden");
+  const hidden = f.makeMember("Hidden");
   hidden.owner = f.stranger.id;
-  const npc = f.makeActor("NPC");
+  const npc = f.makeMember("NPC");
   npc.type = "NPC";
+  const outsider = f.makeActor("Outsider");
   assert.deepEqual(getSkillTeachers(f.actor).map(teacher => teacher.uuid), [exhausted.uuid, teacher.uuid]);
   const html = buildDowntimeMenu(f.actor, { hitDie: 6, casterAbility: "wis" });
   const select = html.match(/<select name="skillTeacher"[^>]*>([\s\S]*?)<\/select>/)?.[1];
@@ -287,13 +293,13 @@ test("Learning Skills lists accessible character teachers, excludes self, NPCs a
   assert.match(select, /Paid trainer \(usual gold fee\)/);
   assert.match(select, /Teacher &lt;One&gt; · 3 DTP/);
   assert.ok(select.includes(`value="${exhausted.uuid}" disabled`));
-  for (const invalid of [f.actor, f.group, hidden, npc]) assert.equal(select.includes(`value="${invalid.uuid}"`), false);
+  for (const invalid of [f.actor, f.group, hidden, npc, outsider]) assert.equal(select.includes(`value="${invalid.uuid}"`), false);
 });
 
 test("character teaching costs each participant 1 DTP on successes and failures, with no personal or party gold", async () => {
   for (const total of [3, 20]) {
     const f = fixture({ gp: 100 });
-    const teacher = f.makeActor("teacher", 200);
+    const teacher = f.makeMember("teacher", 200);
     let config;
     shadowdark.dice.rollDialog = async value => { config = value; return true; };
     shadowdark.dice.roll = async () => ({ total, toMessage: async data => f.messages.push(data) });
@@ -316,9 +322,38 @@ test("character teaching costs each participant 1 DTP on successes and failures,
   }
 });
 
+test("teachers must share an accessible group, including inactive members and multiple group memberships", () => {
+  const f = fixture({ asPlayer: true });
+  const teacher = f.makeActor("teacher");
+  const unrelated = f.addGroup("unrelated", { members: [teacher.uuid] });
+  assert.deepEqual(getSkillTeachers(f.actor), []);
+  assert.equal(getDowntimePayment(f.actor, entry, { teacherUuid: teacher.uuid }), null);
+  unrelated.flags["mk-shadowdark"].group.members.push(f.actor.uuid);
+  unrelated.flags["mk-shadowdark"].group.activeMembers = [];
+  assert.deepEqual(getSkillTeachers(f.actor), [teacher]);
+  assert.equal(getDowntimePayment(f.actor, entry, { teacherUuid: teacher.uuid }).teacher, teacher);
+  unrelated.accessible = false;
+  assert.deepEqual(getSkillTeachers(f.actor), []);
+  game.user = f.gm;
+  assert.deepEqual(getSkillTeachers(f.actor), [teacher], "GMs may inspect a learner's shared group");
+  unrelated.flags["mk-shadowdark"].group.members = [f.actor.uuid];
+  assert.deepEqual(getSkillTeachers(f.actor), [], "GM access does not bypass shared membership");
+});
+
+test("the GM rejects a forged lesson request naming a player character outside the learner's groups", async () => {
+  const f = fixture();
+  const outsider = f.makeActor("outsider");
+  const message = paymentMessage(f, { teacherUuid: outsider.uuid, groupUuid: null });
+  await handlePartyPaymentRequest(message);
+  assert.equal(message.flags["mk-shadowdark"].dtpPartyPayment.status, "failed");
+  assert.equal(f.actor.writes.length, 0);
+  assert.equal(outsider.writes.length, 0);
+  assert.equal(f.group.writes.length, 0);
+});
+
 test("a cancelled character lesson spends no DTP or gold", async () => {
   const f = fixture({ gp: 0 });
-  const teacher = f.makeActor("teacher", 0);
+  const teacher = f.makeMember("teacher", 0);
   shadowdark.dice.rollDialog = async () => false;
   assert.equal(await performDowntime(f.actor, entry.id, "int", { teacherUuid: teacher.uuid }), false);
   assert.equal(f.actor.writes.length, 0);
@@ -333,10 +368,11 @@ test("teacher fees cannot bypass unavailable DTP, character access or the Learni
     f => { f.actor.flags["mk-shadowdark"].dtp = 0; },
     (_f, teacher) => { teacher.type = "NPC"; },
     (f, teacher) => { teacher.owner = f.stranger.id; },
+    f => { f.group.flags["mk-shadowdark"].group.members = [f.actor.uuid]; },
     () => { game.users = []; }
   ]) {
     const f = fixture({ asPlayer: true, gp: 100 });
-    const teacher = f.makeActor("teacher");
+    const teacher = f.makeMember("teacher");
     setup(f, teacher);
     assert.equal(await payDowntime(f.actor, entry, { teacherUuid: teacher.uuid }), null);
     assert.equal(f.actor.writes.length, 0);
@@ -347,17 +383,18 @@ test("teacher fees cannot bypass unavailable DTP, character access or the Learni
   for (const teacherUuid of [f.actor.uuid, f.group.uuid, "Actor.missing"]) {
     assert.equal(await payDowntime(f.actor, entry, { teacherUuid }), null);
   }
-  const teacher = f.makeActor("teacher");
+  const teacher = f.makeMember("teacher");
   assert.equal(await payDowntime(f.actor, getDowntimeOption("spiritualism-wis-favor"), { teacherUuid: teacher.uuid }), null);
 });
 
-test("teacher DTP and access are rechecked after the native check prompt", async () => {
+test("teacher DTP, access and shared-group membership are rechecked after the native check prompt", async () => {
   for (const revoke of [
     (_f, teacher) => { teacher.flags["mk-shadowdark"].dtp = 0; },
-    (f, teacher) => { teacher.owner = f.stranger.id; }
+    (f, teacher) => { teacher.owner = f.stranger.id; },
+    f => { f.group.flags["mk-shadowdark"].group.members = [f.actor.uuid]; }
   ]) {
     const f = fixture({ asPlayer: true });
-    const teacher = f.makeActor("teacher");
+    const teacher = f.makeMember("teacher");
     shadowdark.dice.rollDialog = async () => { revoke(f, teacher); return true; };
     assert.equal(await performDowntime(f.actor, entry.id, "int", { teacherUuid: teacher.uuid }), false);
     assert.equal(f.actor.writes.length, 0);
@@ -368,9 +405,9 @@ test("teacher DTP and access are rechecked after the native check prompt", async
 
 test("simultaneous lessons cannot spend the same teacher DTP twice", async () => {
   const f = fixture();
-  const teacher = f.makeActor("teacher");
+  const teacher = f.makeMember("teacher");
   teacher.flags["mk-shadowdark"].dtp = 1;
-  const other = f.makeActor("other");
+  const other = f.makeMember("other");
   const receipts = await Promise.all([
     payDowntime(f.actor, entry, { teacherUuid: teacher.uuid }),
     payDowntime(other, entry, { teacherUuid: teacher.uuid })
@@ -383,7 +420,7 @@ test("simultaneous lessons cannot spend the same teacher DTP twice", async () =>
 
 test("a rejected learner update refunds the teacher and a rejected teacher update never charges the learner", async () => {
   const f = fixture();
-  const teacher = f.makeActor("teacher");
+  const teacher = f.makeMember("teacher");
   f.actor.update = async () => undefined;
   await assert.rejects(payDowntime(f.actor, entry, { teacherUuid: teacher.uuid }), /DTP payment was rejected/);
   assert.equal(teacher.flags["mk-shadowdark"].dtp, 3);
@@ -396,7 +433,7 @@ test("a rejected learner update refunds the teacher and a rejected teacher updat
 
 test("the GM can process a player's lesson with a visible teacher owned by someone else", async () => {
   const f = fixture({ asPlayer: true });
-  const teacher = f.makeActor("teacher");
+  const teacher = f.makeMember("teacher");
   teacher.owner = f.stranger.id;
   teacher.observers = [f.player.id];
   let processing;

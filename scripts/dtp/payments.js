@@ -23,7 +23,9 @@ function getGold(actor) {
 
 function getSkillTeachers(actor, user = globalThis.game?.user) {
   if (!canSpendDtp(actor, user) || !actor.uuid) return [];
+  const partyMembers = new Set(getPartyGroups(actor, user).flatMap(group => getGroupData(group).members));
   return Array.from(globalThis.game?.actors ?? []).filter(teacher => teacher.type === "Player"
+    && partyMembers.has(teacher.uuid)
     && teacher.uuid !== actor.uuid && teacher.id !== actor.id && !isGroupActor(teacher)
     && (user?.isGM || teacher.testUserPermission?.(user, "OBSERVER")
       || (user?.id === globalThis.game?.user?.id && teacher.isOwner)))

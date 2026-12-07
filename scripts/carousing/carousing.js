@@ -1,5 +1,6 @@
 import { getDtp } from "../libs/downtime-resources.js";
 import { BASTION_ACTOR_TYPE } from "../bastion-sheet/constants.js";
+import { getRenownBonus, renownRulesEnabled } from "../libs/renown-rules.js";
 import {
   CAROUSING_OUTCOMES, getCarousingOutcome, getCarousingDtpRequirement, normalizeCarousingBonus
 } from "./outcomes.js";
@@ -50,7 +51,8 @@ function validateCarousingEvent(event) {
     || !Number.isFinite(days) || days <= 0 || !Number.isSafeInteger(seconds)
     || !["individual", "group"].includes(event?.mode)) return { error: "invalid" };
   if (location.bastionId && cost > 100) return { error: "tavernLimit" };
-  const requiredDtp = getCarousingDtpRequirement(bonus, location.brewery);
+  const sharedRenown = event.mode === "group" ? getRenownBonus(globalThis.game?.actors?.get?.(event.rollerId)) : null;
+  let requiredDtp = 0;
   if (!Array.isArray(event?.participants) || !event.participants.length) return { error: "participantsRequired" };
   const seen = new Set();
   const participants = [];
@@ -61,9 +63,13 @@ function validateCarousingEvent(event) {
       || !Number.isSafeInteger(contribution) || contribution < 1) return { error: "invalid" };
     const gp = Number(actor.system?.coins?.gp);
     const xp = Number(actor.system?.level?.xp);
-    if (!Number.isSafeInteger(gp) || gp < contribution || !Number.isSafeInteger(getDtp(actor)) || getDtp(actor) < requiredDtp
-      || !Number.isSafeInteger(xp) || xp < 0 || !Number.isSafeInteger(xp + 6)) return { error: "resources", actor: actor.name, dtp: requiredDtp };
-    participants.push({ actor, contribution });
+    const renownBonus = sharedRenown ?? getRenownBonus(actor);
+    const participantDtp = getCarousingDtpRequirement(bonus, location.brewery, renownBonus);
+    if (participantDtp === null) return { error: "invalid" };
+    requiredDtp = Math.max(requiredDtp, participantDtp);
+    if (!Number.isSafeInteger(gp) || gp < contribution || !Number.isSafeInteger(getDtp(actor)) || getDtp(actor) < participantDtp
+      || !Number.isSafeInteger(xp) || xp < 0 || !Number.isSafeInteger(xp + 6)) return { error: "resources", actor: actor.name, dtp: participantDtp };
+    participants.push({ actor, contribution, renownBonus });
     seen.add(actor.id);
   }
   const total = participants.reduce((sum, participant) => sum + participant.contribution, 0);
@@ -91,6 +97,7 @@ function buildCarousingMenu(actor) {
   return `<div class="mk-dtp-menu mk-carousing-menu">
     <p>${escapeHtml(localize("rules"))}</p>
     <p class="mk-dtp-note">${escapeHtml(localize("gmResolution"))}</p>
+    ${renownRulesEnabled() ? `<p class="mk-dtp-note">${escapeHtml(localize("renownRule"))}</p>` : ""}
     <div class="mk-carousing-fields">
       <label>${escapeHtml(localize("location"))}<select name="bastionId"${disabled}>
         <option value="">${escapeHtml(localize("otherSanctuary"))}</option>
@@ -113,7 +120,7 @@ function buildCarousingMenu(actor) {
     <fieldset class="mk-carousing-participants"><legend>${escapeHtml(localize("participants"))}</legend>
       ${players.map(player => `<label class="mk-carousing-participant">
         <input type="checkbox" name="participant-${escapeHtml(player.id)}"${player.id === actor?.id ? " checked" : ""}${disabled}>
-        <span>${escapeHtml(player.name)}<small>${getDtp(player)} DTP · ${Number(player.system?.coins?.gp) || 0} gp</small></span>
+        <span>${escapeHtml(player.name)}<small>${getDtp(player)} DTP · ${Number(player.system?.coins?.gp) || 0} gp${renownRulesEnabled() ? ` · +${getRenownBonus(player)} Renown` : ""}</small></span>
         <input type="number" name="contribution-${escapeHtml(player.id)}" min="0" step="1" value="${player.id === actor?.id ? 100 : 0}" aria-label="${escapeHtml(localize("contribution", { actor: player.name }))}"${disabled}>
         <span>gp</span>
       </label>`).join("")}
@@ -143,8 +150,9 @@ function buildCarousingReport(validated, results, status = "pending") {
     <strong class="mk-dtp-result-title">Carousing*</strong>
     <p>${escapeHtml(validated.location.name)} · ${validated.cost} gp · ${validated.days} ${escapeHtml(localize("dayUnit"))}</p>
     <p>${escapeHtml(localize(validated.mode))} · 1d8 + ${escapeHtml(validated.bonus)}${validated.location.brewery ? " + 1 (Brewery)" : ""}</p>
-    ${results.map(({ actor, contribution, roll, outcome }) => `<section>
+    ${results.map(({ actor, contribution, roll, outcome, renownBonus }) => `<section>
       <h4>${escapeHtml(actor.name)} · ${roll.total >= 14 ? "14+" : roll.total}</h4>
+      ${renownBonus ? `<p>+${renownBonus} Renown</p>` : ""}
       <p>${escapeHtml(outcome.description)}</p>
       <p><strong>${outcome.xp} XP${outcome.benefit ? ` + ${escapeHtml(outcome.benefit)}` : ""}</strong></p>
       <p class="mk-dtp-result-cost">${escapeHtml(localize("cost", { dtp: outcome.dtp, gold: contribution }))}</p>
@@ -210,10 +218,11 @@ async function performCarousing(event, { confirmed = false } = {}) {
   let current;
   const progress = { confirmedActors: [], time: "timeNotStarted" };
   try {
-    const formula = `1d8 + ${validated.bonus} + ${validated.location.brewery}`;
+    const baseFormula = `1d8 + ${validated.bonus} + ${validated.location.brewery}`;
     const rollers = validated.mode === "group" ? [validated.roller] : validated.participants;
     const rolls = [];
     for (const participant of rollers) {
+      const formula = baseFormula + (participant.renownBonus ? ` + ${participant.renownBonus}` : "");
       const roll = await new globalThis.Roll(formula, participant.actor.getRollData?.() ?? {}).evaluate();
       if (!getCarousingOutcome(roll.total)) throw new Error("Invalid carousing roll");
       rolls.push(roll);
@@ -221,7 +230,8 @@ async function performCarousing(event, { confirmed = false } = {}) {
     // Recheck every participant and the hosting upgrades after async dice evaluation.
     current = validateCarousingEvent(event);
     if (current.error) { warnInvalidEvent(current); return false; }
-    if (current.location.brewery !== validated.location.brewery) {
+    if (current.location.brewery !== validated.location.brewery || current.participants.length !== validated.participants.length
+      || current.participants.some((participant, index) => participant.actor.id !== validated.participants[index].actor.id || participant.renownBonus !== validated.participants[index].renownBonus)) {
       warnInvalidEvent({ error: "invalid" });
       return false;
     }
@@ -236,9 +246,9 @@ async function performCarousing(event, { confirmed = false } = {}) {
       flags: { [MODULE_ID]: { carousing: {
         status: "pending", progress: structuredClone(progress), location: current.location, cost: current.cost, days: current.days,
         bonus: current.bonus, mode: current.mode, rollerId: current.roller?.actor.id ?? null,
-        results: results.map(({ actor, contribution, roll, outcome }) => ({
+        results: results.map(({ actor, contribution, roll, outcome, renownBonus }) => ({
           actorId: actor.id, actorName: actor.name, contribution, total: roll.total, result: outcome.result, xp: outcome.xp,
-          dtp: outcome.dtp, itemRange: outcome.itemRange ?? null
+          dtp: outcome.dtp, itemRange: outcome.itemRange ?? null, renownBonus
         }))
       } } }
     });

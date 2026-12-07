@@ -21,17 +21,19 @@ function character(id, { dtp = 10, gp = 100, xp = 2 } = {}) {
   };
 }
 
-function setup({ gm = true, totals = [8, 10], pulp = false } = {}) {
+function setup({ gm = true, totals = [8, 10], pulp = false, renownRules = false, renown = [0, 0] } = {}) {
   const actors = [character("a"), character("b"), {
     id: "keep", type: "mk-shadowdark.bastion", name: "Keep",
     flags: { [MODULE_ID]: { bastion: { upgrades: ["tavern", "brewery"] } } },
     getFlag(scope, key) { return this.flags[scope]?.[key]; }
   }];
+  actors[0].system.renown = renown[0];
+  actors[1].system.renown = renown[1];
   actors.get = id => actors.find(actor => actor.id === id);
   const calls = { rolls: [], updates: [], messages: [], time: [], warnings: [], errors: [] };
   globalThis.game = {
     system: { id: "shadowdark" }, user: { isGM: gm }, actors,
-    settings: { get: () => pulp }, time: { advance: async seconds => { calls.time.push(seconds); } },
+    settings: { get: (_scope, key) => key === "renownRulesEnabled" ? renownRules : pulp }, time: { advance: async seconds => { calls.time.push(seconds); } },
     i18n: { format: (key, data) => (translations[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => data[name]) }
   };
   globalThis.ui = { notifications: {
@@ -112,6 +114,46 @@ test("open bonus field accepts fixed bonuses or an extra d6 and calculates the m
   assert.equal(getCarousingDtpRequirement("4"), 6);
   assert.equal(getCarousingDtpRequirement("5"), 8);
   assert.equal(getCarousingDtpRequirement("1d6"), 8);
+});
+
+test("Renown carousing uses each individual's bonus or only the selected shared roller's bonus", async () => {
+  for (const mode of ["individual", "group"]) {
+    const { calls } = setup({ renownRules: true, renown: [4, 12], totals: [9, 11] });
+    assert.equal(await performCarousing(event({ bonus: "0", mode, rollerId: "b" }), { confirmed: true }), true);
+    assert.deepEqual(calls.rolls.map(roll => roll.formula), mode === "individual" ? ["1d8 + 0 + 0 + 1", "1d8 + 0 + 0 + 3"] : ["1d8 + 0 + 0 + 3"]);
+    assert.deepEqual(calls.messages[0].flags[MODULE_ID].carousing.results.map(result => result.renownBonus), mode === "individual" ? [1, 3] : [3, 3]);
+    assert.match(calls.messages[0].content, /\+3 Renown/);
+  }
+});
+
+test("Renown changes the maximum required DTP and a shared roll uses the chosen roller for eligibility", () => {
+  const { actors } = setup({ renownRules: true, renown: [12, 0] });
+  actors.get("a").flags[MODULE_ID].dtp = 6;
+  actors.get("b").flags[MODULE_ID].dtp = 6;
+  assert.equal(getCarousingDtpRequirement("3", 0, 0), 6);
+  assert.equal(getCarousingDtpRequirement("3", 0, 3), 8);
+  assert.equal(validateCarousingEvent(event({ bonus: "3" })).error, "resources");
+  assert.equal(validateCarousingEvent(event({ bonus: "3", mode: "group", rollerId: "b" })).requiredDtp, 6);
+  assert.equal(validateCarousingEvent(event({ bonus: "3", mode: "group", rollerId: "a" })).error, "resources");
+});
+
+test("a Renown tier change during dice evaluation aborts carousing without spending resources", async () => {
+  const { actors, calls } = setup({ renownRules: true, renown: [4, 0] });
+  const original = Roll.prototype.evaluate;
+  Roll.prototype.evaluate = async function () {
+    const roll = await original.call(this);
+    actors.get("a").system.renown = 8;
+    return roll;
+  };
+  assert.equal(await performCarousing(event(), { confirmed: true }), false);
+  assert.equal(calls.updates.length, 0);
+  assert.equal(calls.messages.length, 0);
+});
+
+test("disabled Renown does not add a bonus even for a famous character", async () => {
+  const { calls } = setup({ renown: [20, 20] });
+  assert.equal(await performCarousing(event({ bonus: "0" }), { confirmed: true }), true);
+  assert.deepEqual(calls.rolls.map(roll => roll.formula), ["1d8 + 0 + 0", "1d8 + 0 + 0"]);
 });
 
 test("built Bastion Tavern limits total cost and Brewery applies only inside that Bastion", () => {

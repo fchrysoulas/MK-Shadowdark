@@ -29,10 +29,10 @@ function normalizeCarousingBonus(value) {
   return Number.isSafeInteger(number) && number <= Number.MAX_SAFE_INTEGER - 9 ? String(number) : null;
 }
 
-function getCarousingDtpRequirement(bonus, brewery = 0) {
+function getCarousingDtpRequirement(bonus, brewery = 0, renownBonus = 0) {
   const normalized = normalizeCarousingBonus(bonus);
-  if (normalized === null) return null;
-  return getCarousingOutcome(8 + (normalized === "1d6" ? 6 : Number(normalized)) + brewery)?.dtp ?? null;
+  if (normalized === null || !Number.isSafeInteger(renownBonus) || renownBonus < 0 || renownBonus > 3) return null;
+  return getCarousingOutcome(8 + (normalized === "1d6" ? 6 : Number(normalized)) + brewery + renownBonus)?.dtp ?? null;
 }
 
 export { CAROUSING_OUTCOMES, getCarousingOutcome, normalizeCarousingBonus, getCarousingDtpRequirement };

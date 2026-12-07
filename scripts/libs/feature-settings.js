@@ -8,6 +8,10 @@ const FEATURE_SETTINGS_TEMPLATE = `modules/${MODULE_ID}/templates/feature-settin
 
 const FEATURE_MENUS = Object.freeze([
   {
+    key: "renown", title: "MK_SHADOWDARK.menus.renown.title", hint: "MK_SHADOWDARK.menus.renown.hint",
+    icon: "fas fa-trophy", settings: ["renownRulesEnabled"]
+  },
+  {
     key: "detailedWounds",
     title: "MK_SHADOWDARK.menus.detailedWounds.title",
     hint: "MK_SHADOWDARK.menus.detailedWounds.hint",
@@ -133,6 +137,12 @@ function registerMenus() {
 }
 
 Hooks.once("init", () => {
+  registerSetting("renownRulesEnabled", {
+    name: "MK_SHADOWDARK.settings.renownRulesEnabled.name",
+    hint: "MK_SHADOWDARK.settings.renownRulesEnabled.hint",
+    scope: "world", config: true, type: Boolean, default: false,
+    onChange: () => game.modules?.get?.(MODULE_ID)?.api?.renown?.refresh?.()
+  });
   registerSetting("detailedWoundsEnabled", {
     name: "MK_SHADOWDARK.settings.detailedWoundsEnabled.name",
     hint: "MK_SHADOWDARK.settings.detailedWoundsEnabled.hint",

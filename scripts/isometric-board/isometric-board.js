@@ -12,6 +12,7 @@ const TOOL = "mk-isometric-board";
 const SETTINGS_TOOL = "mk-isometric-board-settings";
 const COLORS = { grid: 0xc8bda4, near: 0x4ea9cb, close: 0xdbab58, self: 0x8bcbd7, enemyClose: 0xd95858 };
 const OPACITY_SETTING = "isometricBoardOpacity";
+const TOKEN_DISPLAY_FIELDS = new Set(["_id", "name", "displayName", "displayBars", "bar1", "bar2"]);
 
 function normalizeOpacity(value) {
   const number = typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
@@ -996,6 +997,7 @@ export class IsometricBoardOverlay {
   }
 
   refreshProximityToken(token) {
+    if (!this.root) return;
     const doc = token?.document;
     if (!doc) return;
     const key = [doc.parent?.id, doc.x, doc.y, doc.width, doc.height, doc.disposition, doc.hidden,
@@ -1318,9 +1320,16 @@ export function registerIsometricBoard(environment = globalThis) {
   });
   hooks.on("refreshToken", token => { board.refreshProximityToken(token); board.refreshTokenSelection(token); board.schedule(); });
   hooks.on("destroyToken", token => { board.invalidateProximity(); board.clearTokenSelection(token); });
-  for (const hook of ["controlToken", "createToken", "deleteToken", "updateToken", "sightRefresh", "targetToken"]) {
+  for (const hook of ["controlToken", "createToken", "deleteToken", "sightRefresh"]) {
     hooks.on(hook, () => { board.invalidateProximity(); board.schedule(); });
   }
+  hooks.on("updateToken", (document, changes) => {
+    if (document.parent?.id !== board.canvas?.scene?.id) return;
+    // Unknown changes may affect visibility or the artwork used to position a token's base.
+    if (!changes || Object.keys(changes).some(key => !TOKEN_DISPLAY_FIELDS.has(key))) board.invalidateProximity();
+    board.schedule();
+  });
+  hooks.on("targetToken", () => board.schedule());
   hooks.on("activateTokenLayer", () => board.schedule());
   hooks.on("deactivateTokenLayer", () => { board.setMoveMode(false); board.setGridMoveMode(false); });
   hooks.once("ready", () => {

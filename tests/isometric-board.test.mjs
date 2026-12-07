@@ -2473,9 +2473,14 @@ test("unchanged draws and token refreshes reuse proximity results while relevant
   board.canSee = other => { if (other !== token) visibilityChecks++; return canSee(other); };
   for (let index = 0; index < 100; index++) {
     for (const handler of hooks.get("refreshToken")) handler(token);
+    for (const handler of hooks.get("updateToken")) handler(enemies[0].document, { name: "Renamed" });
+    for (const handler of hooks.get("targetToken")) handler(environment.game.user, enemies[0], true);
     board.draw();
   }
   assert.equal(visibilityChecks, 0);
+  for (const handler of hooks.get("updateToken")) handler(enemies[0].document, { texture: { scaleY: 2 } });
+  board.draw();
+  assert.ok(visibilityChecks > 0);
   for (const mutate of [() => { enemies[0].visible = false; },
     () => { enemies[0].document.disposition = 1; },
     () => { enemies[0].document.width = 2; },

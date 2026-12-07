@@ -13,6 +13,7 @@
 
 ### Changed
 
+- The isometric board reuses nearby-enemy highlights when a token is targeted, renamed, or has its displayed bars changed.
 - Group Sheet renders reuse actor and class lookups across the roster, activities, linked boats, warbands, and payroll. Each new render reads current documents and permissions.
 - Changed Spiritualism's DC 9* favor option to Gain favor with a local church, increasing renown by 1 point.
 - Changed Skulduggery's Gain a world rumor to DC 18*, retaining its standard starred gold fee.

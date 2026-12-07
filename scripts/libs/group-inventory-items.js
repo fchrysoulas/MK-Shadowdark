@@ -32,13 +32,13 @@ function buildInventoryItemData(item) {
   };
 }
 
-function buildInventoryItemCards(item) {
+function buildInventoryItemCards(item, { start = 0, limit = Infinity } = {}) {
   const base = buildInventoryItemData(item);
   const sourceQuantity = getGroupItemQuantity(item);
   const stackLimit = getGroupItemStackLimit(item);
   const cards = [];
-  let previousSlots = 0;
-  for (let offset = 0; offset < sourceQuantity; offset += stackLimit) {
+  let previousSlots = start > 0 ? calculateItemSlots(item, start * stackLimit) : 0;
+  for (let offset = start * stackLimit; offset < sourceQuantity && cards.length < limit; offset += stackLimit) {
     const quantity = Math.min(stackLimit, sourceQuantity - offset);
     // Preserve inherited data-model getters and allocate free carry only once across the cards.
     const cumulativeSlots = calculateItemSlots(item, offset + quantity);
@@ -48,4 +48,24 @@ function buildInventoryItemCards(item) {
   return cards;
 }
 
-export { buildInventoryItemData, buildInventoryItemCards, getGroupItemQuantity, getGroupItemStackLimit, getGroupItemSelection };
+function buildInventoryCardPage(items, { page = 0, pageSize = 60 } = {}) {
+  const entries = Array.from(items);
+  const counts = entries.map(item => Math.ceil(getGroupItemQuantity(item) / getGroupItemStackLimit(item)));
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  const size = Number.isSafeInteger(pageSize) && pageSize > 0 ? Math.min(pageSize, 200) : 60;
+  const pageCount = Math.max(1, Math.ceil(total / size));
+  const current = Math.max(0, Math.min(Number.isSafeInteger(page) ? page : 0, pageCount - 1));
+  const cards = [];
+  let skip = current * size;
+  for (let index = 0; index < entries.length && cards.length < size; index++) {
+    if (skip >= counts[index]) { skip -= counts[index]; continue; }
+    cards.push(...buildInventoryItemCards(entries[index], { start: skip, limit: size - cards.length }));
+    skip = 0;
+  }
+  return { items: cards, page: current, pageCount, total,
+    first: total ? current * size + 1 : 0, last: current * size + cards.length,
+    hasPages: pageCount > 1, hasPrevious: current > 0, hasNext: current + 1 < pageCount,
+    previous: current - 1, next: current + 1 };
+}
+
+export { buildInventoryItemData, buildInventoryItemCards, buildInventoryCardPage, getGroupItemQuantity, getGroupItemStackLimit, getGroupItemSelection };

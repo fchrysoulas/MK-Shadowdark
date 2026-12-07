@@ -2433,6 +2433,7 @@ test("cached cells update for enemies, opacity, color and layout changes and rel
   const index = 5 * 18 + 6;
   assert.equal(board.graphics.fillColors[index], 0xd95858);
   enemy.document.isSecret = true;
+  board.refreshProximityToken(enemy);
   board.draw();
   assert.equal(board.graphics.fillColors[index], 0xdbab58);
   assert.equal(board.gridGeometry, original);
@@ -2456,6 +2457,63 @@ test("cached cells update for enemies, opacity, color and layout changes and rel
   assert.equal(board.gridDrawKey, null);
   board.refresh();
   assert.equal(board.graphics.polygons, 324);
+});
+
+test("unchanged draws and token refreshes reuse proximity results while relevant hooks invalidate them", () => {
+  const context = harness();
+  const { environment, hooks, token, calls } = context;
+  const enemies = Array.from({ length: 100 }, (_, index) => addOccupant(context,
+    { column: 6 + index % 8, row: 5 + Math.floor(index / 8) }, { id: `enemy-${index}`, disposition: -1 }));
+  const board = registerIsometricBoard(environment);
+  board.refresh();
+  for (const other of [token, ...enemies]) for (const handler of hooks.get("refreshToken")) handler(other);
+  board.draw();
+  let visibilityChecks = 0;
+  const canSee = board.canSee.bind(board);
+  board.canSee = other => { if (other !== token) visibilityChecks++; return canSee(other); };
+  for (let index = 0; index < 100; index++) {
+    for (const handler of hooks.get("refreshToken")) handler(token);
+    board.draw();
+  }
+  assert.equal(visibilityChecks, 0);
+  for (const mutate of [() => { enemies[0].visible = false; },
+    () => { enemies[0].document.disposition = 1; },
+    () => { enemies[0].document.width = 2; },
+    () => { enemies[0].document.x += 100; }]) {
+    mutate();
+    for (const handler of hooks.get("refreshToken")) handler(enemies[0]);
+    const previous = visibilityChecks;
+    board.draw();
+    assert.ok(visibilityChecks > previous);
+  }
+  const previous = visibilityChecks;
+  for (const handler of hooks.get("sightRefresh")) handler();
+  board.draw();
+  assert.ok(visibilityChecks > previous);
+  board.destroy();
+  assert.equal(board.proximityCache, null);
+  assert.ok(calls.frames.length > 0);
+});
+
+test("selection refreshes reuse arrow geometry and still update it for scale and creature size", () => {
+  const { environment, token } = harness();
+  const board = new IsometricBoardOverlay(environment);
+  board.refresh();
+  board.refreshTokenSelection(token);
+  const arrow = token.children.find(child => child.name === "mk-shadowdark-selection-arrow");
+  let clears = 0;
+  const clear = arrow.clear.bind(arrow);
+  arrow.clear = () => { clears++; return clear(); };
+  for (let index = 0; index < 100; index++) board.refreshTokenSelection(token);
+  assert.equal(clears, 0);
+  environment.canvas.dimensions.uiScale = 2;
+  board.refreshTokenSelection(token);
+  assert.equal(clears, 1);
+  token.document.width = 2;
+  board.refreshTokenSelection(token);
+  assert.equal(clears, 2);
+  board.destroy();
+  assert.equal(arrow.destroyed, true);
 });
 
 test("collision scans calculate the board layout once while checking all live and saved bases", () => {

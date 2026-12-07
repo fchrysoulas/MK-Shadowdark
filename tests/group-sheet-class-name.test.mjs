@@ -19,7 +19,7 @@ test("Group Sheet JavaScript API uses MKGroupSheet", () => {
   assert.match(sheet, /class\s+MKGroupSheet\s+extends\s+ActorSheetBase/);
   assert.match(sheet, /export\s*\{[\s\S]*MKGroupSheet[\s\S]*\}/);
   assert.match(registration, /import\s*\{[^}]*MKGroupSheet[^}]*\}\s*from\s*["']\.\/sheet\.js["']/);
-  assert.match(registration, /instanceof\s+MKGroupSheet/);
+  assert.match(source("scripts/group-sheet/refresh.js"), /instanceof\s+MKGroupSheet/);
   assert.match(registration, /registerSheet\(MODULE_ID,\s*MKGroupSheet,/);
   assert.match(entry, /export\s*\{[^}]*MKGroupSheet[^}]*\}\s*from\s*["']\.\/sheet\.js["']/);
 

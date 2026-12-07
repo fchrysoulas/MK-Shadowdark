@@ -149,11 +149,15 @@ test("invalid explicit procedure states are rejected", async () => {
   assert.deepEqual(updates, []);
 });
 
-test("Group actors receive a persisted default state once", async () => {
+test("Group actors receive a persisted default state once", async t => {
   const { actor, updates } = createMockGroupActor();
+  const user = { id: "gm", isGM: true, active: true };
+  const previous = globalThis.game;
+  globalThis.game = { user, users: [user] };
+  t.after(() => { globalThis.game = previous; });
 
   assert.equal(await ensureGroupProcedureState(actor, {
-    user: { isGM: true },
+    user,
   }), true);
   assert.equal(getGroupProcedureState(actor), GROUP_PROCEDURE.DOWNTIME);
   assert.deepEqual(updates, [{
@@ -163,7 +167,7 @@ test("Group actors receive a persisted default state once", async () => {
   }]);
 
   assert.equal(await ensureGroupProcedureState(actor, {
-    user: { isGM: true },
+    user,
   }), false);
   assert.equal(updates.length, 1);
 });

@@ -2,7 +2,7 @@ import { BOAT_ACTOR_TYPE, BOAT_SHEET_ID, BOAT_ITEM_SECTIONS, BOAT_PASSENGER_CAPA
 import { getBoatCrew, buildBoatCrewData, resolveCrewActor, resolveAboardActor, getBoardingPassengers, draggedPartyMember, isParty, boatSpeed, countCrew, crewMinimum } from "./crew.js";
 import { storeBoatCargo } from "./cargo.js";
 import { buildGearInventoryData } from "../libs/inventory-slots.js";
-import { buildInventoryItemCards, getGroupItemSelection } from "../libs/group-inventory-items.js";
+import { buildInventoryCardPage, getGroupItemSelection } from "../libs/group-inventory-items.js";
 import { canUnloadBoatCargoTo, discardStoredInventoryItem, unloadBoatCargo } from "../libs/stored-inventory-service.js";
 import { canManageActorItems, getVaultTransferData } from "../libs/bastion-vault-transfer.js";
 import { confirmGmDialog } from "../libs/dialog-v2.js";
@@ -68,7 +68,9 @@ class MKBoatSheet extends ActorSheetBase {
     context.predefinedEffects = await sdSystem()?.effects?.getPredefinedEffectsList?.() ?? {};
     context.hiddenSections = { activeEffects: this._activeEffectsCollapsed };
     const cargo = buildGearInventoryData(cargoItems, this.actor.system?.cargoCapacity);
-    cargo.items = cargoItems.flatMap(buildInventoryItemCards);
+    cargo.pagination = buildInventoryCardPage(cargoItems, { page: this._cargoPage });
+    this._cargoPage = cargo.pagination.page;
+    cargo.items = cargo.pagination.items;
     const openDetails = new Set(Array.from(this.form?.querySelectorAll("details[data-boat-detail][open]") ?? [],
       detail => detail.dataset.boatDetail));
     const excess = passengers.length - BOAT_PASSENGER_CAPACITY;
@@ -137,6 +139,13 @@ class MKBoatSheet extends ActorSheetBase {
 
   activateListeners(html) {
     super.activateListeners(html);
+    html.find("[data-action='cargo-page']").on("click", event => {
+      event.preventDefault();
+      const page = Number(event.currentTarget.dataset.page);
+      if (!Number.isSafeInteger(page) || page < 0) return;
+      this._cargoPage = page;
+      this.render(false);
+    });
     this._activateCargoContextMenu(html);
     this._activateAbilityControls(html);
     this._activateEffectControls(html.find(".tab-effects"));
@@ -211,7 +220,7 @@ class MKBoatSheet extends ActorSheetBase {
 
   _disableFields(form) {
     super._disableFields(form);
-    for (const button of form.querySelectorAll("[data-action='open-crew'], [data-action='open-cargo'], [data-action='cargo-help'], [data-action='open-boat-item']")) {
+    for (const button of form.querySelectorAll("[data-action='open-crew'], [data-action='open-cargo'], [data-action='cargo-help'], [data-action='open-boat-item'], [data-action='cargo-page']")) {
       button.disabled = button.dataset.action === "open-crew"
         && Boolean(button.closest(".is-missing"));
     }

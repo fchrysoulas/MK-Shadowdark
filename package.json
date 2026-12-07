@@ -5,9 +5,11 @@
   "scripts": {
     "syntax": "node tools/check-syntax.mjs",
     "lint": "eslint scripts tests tools",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "package": "node tools/package.mjs"
   },
   "devDependencies": {
-    "eslint": "^9.0.0"
+    "eslint": "^9.0.0",
+    "espree": "^10.4.0"
   }
 }

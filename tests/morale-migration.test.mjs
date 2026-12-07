@@ -78,7 +78,9 @@ test("legacy token immunity migration is version-gated and scene-scoped", () => 
   assert.match(migration, /game\.settings\.set\(MODULE_ID, MORALE_MIGRATION_SETTING, MORALE_MIGRATION_VERSION\)/);
 
   assert.match(settings, /registerSetting\(["']moraleMigrationVersion["']/);
-  assert.match(settings, /name:\s*["']Morale Migration Version["']/);
+  assert.match(settings, /name:\s*["']MK_SHADOWDARK.settings.moraleMigrationVersion.name["']/);
+  const translations = JSON.parse(source("lang/en.json"));
+  assert.equal(translations["MK_SHADOWDARK.settings.moraleMigrationVersion.name"], "Morale Migration Version");
 });
 
 test("intentional morale compatibility surfaces remain supported", () => {

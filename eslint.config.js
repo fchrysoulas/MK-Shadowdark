@@ -17,6 +17,11 @@ export default [
       sourceType: "module"
     },
     rules: {
+      "no-unused-vars": ["warn", {
+        "args": "after-used",
+        "argsIgnorePattern": "^_",
+        "caughtErrors": "none"
+      }],
       "no-debugger": "error",
       "no-dupe-keys": "error",
       "no-unreachable": "error",

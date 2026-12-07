@@ -20,15 +20,15 @@ const FEATURE_MENUS = Object.freeze([
   },
   {
     key: "initiative",
-    title: "Initiative",
-    hint: "Configure grouped hostile-NPC initiative.",
+    title: "MK_SHADOWDARK.menus.initiative.title",
+    hint: "MK_SHADOWDARK.menus.initiative.hint",
     icon: "fas fa-list-ol",
     settings: ["initiativeGroupEnemies", "initiativeDebug"]
   },
   {
     key: "morale",
-    title: "Morale",
-    hint: "Configure automatic hostile-force morale checks, visibility, and Token HUD controls.",
+    title: "MK_SHADOWDARK.menus.morale.title",
+    hint: "MK_SHADOWDARK.menus.morale.hint",
     icon: "fas fa-flag",
     settings: ["moraleEnabled", "moraleVisibility", "moraleTokenHudControls", "moraleDebug"]
   }
@@ -76,7 +76,7 @@ function settingDescriptor(key) {
     options: isSelect
       ? Object.entries(choices).map(([optionValue, label]) => ({
           value: optionValue,
-          label,
+          label: localize(label),
           selected: String(optionValue) === String(value)
         }))
       : []
@@ -127,7 +127,7 @@ function registerMenus() {
 
     game.settings.registerMenu(MODULE_ID, `${feature.key}Settings`, {
       name: feature.title,
-      label: "Configure",
+      label: "MK_SHADOWDARK.settings.configure",
       hint: feature.hint,
       icon: feature.icon,
       type: FeatureSettingsForm,
@@ -164,7 +164,7 @@ Hooks.once("init", () => {
     default: 0
   });
   registerSetting("damageTraitsMigrationVersion", {
-    name: "Damage Traits Migration Version",
+    name: "MK_SHADOWDARK.settings.damageTraitsMigrationVersion.name",
     scope: "world",
     config: false,
     type: Number,
@@ -172,16 +172,16 @@ Hooks.once("init", () => {
   });
 
   registerSetting("initiativeGroupEnemies", {
-    name: "Initiative | Group Enemy Initiative",
-    hint: "Players keep their individual native initiative rolls. Hostile NPCs roll once using the hostile creature with the highest DEX modifier and all act in that shared enemy slot.",
+    name: "MK_SHADOWDARK.settings.initiativeGroupEnemies.name",
+    hint: "MK_SHADOWDARK.settings.initiativeGroupEnemies.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: true
   });
   registerSetting("initiativeDebug", {
-    name: "Initiative | Debug Mode",
-    hint: "Logs grouped enemy initiative details to the browser console.",
+    name: "MK_SHADOWDARK.settings.initiativeDebug.name",
+    hint: "MK_SHADOWDARK.settings.initiativeDebug.hint",
     scope: "world",
     config: true,
     type: Boolean,
@@ -189,43 +189,43 @@ Hooks.once("init", () => {
   });
 
   registerSetting("moraleEnabled", {
-    name: "Morale | Enabled",
-    hint: "Tracks all hostile NPCs as one combat-start force. Morale is checked only at the start of the enemies' turn. At half strength, a living leader rolls once for the force; without a leader, each remaining NPC checks individually. Solo enemies check at half HP.",
+    name: "MK_SHADOWDARK.settings.moraleEnabled.name",
+    hint: "MK_SHADOWDARK.settings.moraleEnabled.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: true
   });
   registerSetting("moraleVisibility", {
-    name: "Morale | Roll Visibility",
-    hint: "Choose whether morale results are public or whispered to GMs.",
+    name: "MK_SHADOWDARK.settings.moraleVisibility.name",
+    hint: "MK_SHADOWDARK.settings.moraleVisibility.hint",
     scope: "world",
     config: true,
     type: String,
     default: "public",
     choices: {
-      public: "Public",
-      gm: "GM only"
+      public: "MK_SHADOWDARK.settings.moraleVisibility.choices.public",
+      gm: "MK_SHADOWDARK.settings.moraleVisibility.choices.gm"
     }
   });
   registerSetting("moraleTokenHudControls", {
-    name: "Morale | Token HUD Controls",
-    hint: "Adds a GM Token HUD button for marking the force leader.",
+    name: "MK_SHADOWDARK.settings.moraleTokenHudControls.name",
+    hint: "MK_SHADOWDARK.settings.moraleTokenHudControls.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: true
   });
   registerSetting("moraleDebug", {
-    name: "Morale | Debug Mode",
-    hint: "Logs morale snapshots, enemy-turn triggers, rolls, and Fleeing applications to the browser console.",
+    name: "MK_SHADOWDARK.settings.moraleDebug.name",
+    hint: "MK_SHADOWDARK.settings.moraleDebug.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: false
   });
   registerSetting("moraleMigrationVersion", {
-    name: "Morale Migration Version",
+    name: "MK_SHADOWDARK.settings.moraleMigrationVersion.name",
     scope: "world",
     config: false,
     type: Number,
@@ -233,16 +233,16 @@ Hooks.once("init", () => {
   });
 
   registerSetting("corpseTokenEnabled", {
-    name: "Corpse Token: Enabled",
-    hint: "Automatically changes NPC tokens to a corpse image when their Shadowdark HP reaches 0 or lower.",
+    name: "MK_SHADOWDARK.settings.corpseTokenEnabled.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenEnabled.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: true
   });
   registerSetting("corpseTokenImage", {
-    name: "Corpse Token: Image",
-    hint: "Select the image used for dead NPC tokens. No corpse token is applied until an image is selected.",
+    name: "MK_SHADOWDARK.settings.corpseTokenImage.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenImage.hint",
     scope: "world",
     config: true,
     type: String,
@@ -251,16 +251,16 @@ Hooks.once("init", () => {
     onChange: value => Hooks.callAll("mkShadowdarkCorpseImageSettingChanged", value)
   });
   registerSetting("corpseTokenOnlyNpcs", {
-    name: "Corpse Token: NPCs Only",
-    hint: "Only NPC actor tokens are changed. Player character tokens are ignored.",
+    name: "MK_SHADOWDARK.settings.corpseTokenOnlyNpcs.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenOnlyNpcs.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: true
   });
   registerSetting("corpseTokenWidth", {
-    name: "Corpse Token: Width",
-    hint: "Token width after corpse conversion.",
+    name: "MK_SHADOWDARK.settings.corpseTokenWidth.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenWidth.hint",
     scope: "world",
     config: true,
     type: Number,
@@ -268,8 +268,8 @@ Hooks.once("init", () => {
     default: 1
   });
   registerSetting("corpseTokenHeight", {
-    name: "Corpse Token: Height",
-    hint: "Token height after corpse conversion.",
+    name: "MK_SHADOWDARK.settings.corpseTokenHeight.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenHeight.hint",
     scope: "world",
     config: true,
     type: Number,
@@ -277,8 +277,8 @@ Hooks.once("init", () => {
     default: 1
   });
   registerSetting("corpseTokenScale", {
-    name: "Corpse Token: Texture Scale",
-    hint: "Texture scale for the corpse image. 0.7 means 70% of the 1x1 token space.",
+    name: "MK_SHADOWDARK.settings.corpseTokenScale.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenScale.hint",
     scope: "world",
     config: true,
     type: Number,
@@ -286,16 +286,16 @@ Hooks.once("init", () => {
     default: 0.7
   });
   registerSetting("corpseTokenAlignVisualBottom", {
-    name: "Corpse Token: Align Opaque Image Bottom",
-    hint: "When enabled, the actual opaque bottom of the corpse PNG is placed on the original standing/falling point. This compensates for texture scale and transparent image padding.",
+    name: "MK_SHADOWDARK.settings.corpseTokenAlignVisualBottom.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenAlignVisualBottom.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: true
   });
   registerSetting("corpseTokenYOffset", {
-    name: "Corpse Token: Vertical Offset",
-    hint: "Fine-tunes corpse placement in pixels. Positive values move the corpse down; negative values move it up.",
+    name: "MK_SHADOWDARK.settings.corpseTokenYOffset.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenYOffset.hint",
     scope: "world",
     config: true,
     type: Number,
@@ -303,8 +303,8 @@ Hooks.once("init", () => {
     default: 0
   });
   registerSetting("corpseTokenApplyDelayMs", {
-    name: "Corpse Token: Apply Delay (ms)",
-    hint: "Waits this many milliseconds after HP reaches 0 before replacing the token, allowing the HP/death update cycle to settle first.",
+    name: "MK_SHADOWDARK.settings.corpseTokenApplyDelayMs.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenApplyDelayMs.hint",
     scope: "world",
     config: true,
     type: Number,
@@ -312,39 +312,39 @@ Hooks.once("init", () => {
     default: 750
   });
   registerSetting("corpseTokenPostChatMessage", {
-    name: "Corpse Token: Post Chat Message",
-    hint: "Posts a small chat message when tokens are changed to corpse images.",
+    name: "MK_SHADOWDARK.settings.corpseTokenPostChatMessage.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenPostChatMessage.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: false
   });
   registerSetting("corpseTokenScanOnCanvasReady", {
-    name: "Corpse Token: Scan Scene On Load",
-    hint: "When enabled, the GM scans the active scene for already-dead NPC tokens whenever the canvas is ready.",
+    name: "MK_SHADOWDARK.settings.corpseTokenScanOnCanvasReady.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenScanOnCanvasReady.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: false
   });
   registerSetting("corpseTokenAutoRestoreWhenHealed", {
-    name: "Corpse Token: Auto Restore When Healed",
-    hint: "When enabled, a corpse token is restored if its NPC HP rises above 0.",
+    name: "MK_SHADOWDARK.settings.corpseTokenAutoRestoreWhenHealed.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenAutoRestoreWhenHealed.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: true
   });
   registerSetting("corpseTokenDebug", {
-    name: "Corpse Token: Debug Mode",
-    hint: "Logs detailed Corpse Token processing information to the browser console.",
+    name: "MK_SHADOWDARK.settings.corpseTokenDebug.name",
+    hint: "MK_SHADOWDARK.settings.corpseTokenDebug.hint",
     scope: "world",
     config: true,
     type: Boolean,
     default: false
   });
   registerSetting("corpseTokenMigrationVersion", {
-    name: "Corpse Token Migration Version",
+    name: "MK_SHADOWDARK.settings.corpseTokenMigrationVersion.name",
     scope: "world",
     config: false,
     type: Number,
@@ -352,48 +352,48 @@ Hooks.once("init", () => {
   });
 
   registerSetting("encounterEngineEnabled", {
-    name: "Legacy Group Encounters | Enabled",
-    hint: "Compatibility setting for legacy Group encounter APIs; it does not schedule encounter checks.",
+    name: "MK_SHADOWDARK.settings.encounterEngineEnabled.name",
+    hint: "MK_SHADOWDARK.settings.encounterEngineEnabled.hint",
     scope: "world",
     config: false,
     type: Boolean,
     default: true
   });
   registerSetting("encounterEngineDefaultTableUuid", {
-    name: "Legacy Group Encounters | Default Table UUID",
-    hint: "Compatibility fallback for legacy Group encounter APIs.",
+    name: "MK_SHADOWDARK.settings.encounterEngineDefaultTableUuid.name",
+    hint: "MK_SHADOWDARK.settings.encounterEngineDefaultTableUuid.hint",
     scope: "world",
     config: false,
     type: String,
     default: ""
   });
   registerSetting("encounterEngineDefaultProfile", {
-    name: "Legacy Group Encounter Rules ID",
-    hint: "Deprecated internal compatibility storage for older encounter records.",
+    name: "MK_SHADOWDARK.settings.encounterEngineDefaultProfile.name",
+    hint: "MK_SHADOWDARK.settings.encounterEngineDefaultProfile.hint",
     scope: "world",
     config: false,
     type: String,
     default: DEFAULT_PROFILE_ID
   });
   registerSetting("encounterEngineWhisperToGm", {
-    name: "Legacy Group Encounters | GM-only Chat Card",
-    hint: "Compatibility presentation setting for legacy Group encounter cards.",
+    name: "MK_SHADOWDARK.settings.encounterEngineWhisperToGm.name",
+    hint: "MK_SHADOWDARK.settings.encounterEngineWhisperToGm.hint",
     scope: "world",
     config: false,
     type: Boolean,
     default: true
   });
   registerSetting("encounterEngineShowDice3d", {
-    name: "Legacy Group Encounters | Show 3D Dice",
-    hint: "Compatibility presentation setting for legacy Group encounter cards.",
+    name: "MK_SHADOWDARK.settings.encounterEngineShowDice3d.name",
+    hint: "MK_SHADOWDARK.settings.encounterEngineShowDice3d.hint",
     scope: "world",
     config: false,
     type: Boolean,
     default: false
   });
   registerSetting("encounterEngineProfiles", {
-    name: "Legacy Group Encounter Rules Storage",
-    hint: "Deprecated internal compatibility storage for older encounter records.",
+    name: "MK_SHADOWDARK.settings.encounterEngineProfiles.name",
+    hint: "MK_SHADOWDARK.settings.encounterEngineProfiles.hint",
     scope: "world",
     config: false,
     type: String,

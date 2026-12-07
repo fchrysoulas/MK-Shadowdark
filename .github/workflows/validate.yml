@@ -34,3 +34,6 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      - name: Runtime dependencies and portable release package
+        run: npm run package

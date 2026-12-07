@@ -18,7 +18,7 @@ test("Corpse Token defaults auto-restore on and gates verbose logs behind debug 
   assert.match(settings, /corpseTokenAutoRestoreWhenHealed", "corpseTokenDebug"/);
   assert.match(featureSettings, /registerSetting\("corpseTokenAutoRestoreWhenHealed",/);
   assert.match(featureSettings, /registerSetting\("corpseTokenDebug",/);
-  assert.match(featureSettings, /name: "Corpse Token: Debug Mode"/);
+  assert.match(featureSettings, /name: "MK_SHADOWDARK.settings.corpseTokenDebug.name"/);
 });
 
 test("Boat hull damage never triggers corpse-token automation even with NPC-only filtering disabled", async () => {

@@ -37,6 +37,9 @@ export class IsometricBoardOverlay {
     this.frame = null;
     this.gridGeometry = null;
     this.gridDrawKey = null;
+    this.proximityRevision = 0;
+    this.proximityCache = null;
+    this.proximityTokens = new WeakMap();
     this.hover = null;
     this.moveMode = false;
     this.gridMoveMode = false;
@@ -625,6 +628,7 @@ export class IsometricBoardOverlay {
       return;
     }
     if (!state.arrow || state.arrow.destroyed) {
+      state.arrowShapeKey = null;
       state.arrow = token.addChild(new this.env.PIXI.Graphics());
       state.arrow.name = `${MODULE_ID}-selection-arrow`;
       state.arrow.eventMode = "none";
@@ -635,12 +639,16 @@ export class IsometricBoardOverlay {
     const top = tokenTop(token.document, { x: 0, y: 0 }, this.env);
     const tip = { x: top.x, y: top.y - 10 * scale };
     arrow.visible = true;
-    arrow.clear();
-    arrow.lineStyle(2 * scale, 0x191d23, 1);
-    arrow.beginFill(0xffd782, 1);
-    arrow.drawPolygon([[-5, -22], [5, -22], [5, -12], [11, -12], [0, 0], [-11, -12], [-5, -12]]
-      .flatMap(([x, y]) => [tip.x + x * scale, tip.y + y * scale]));
-    arrow.endFill();
+    const shapeKey = [scale, tip.x, tip.y].join("|");
+    if (state.arrowShapeKey !== shapeKey) {
+      arrow.clear();
+      arrow.lineStyle(2 * scale, 0x191d23, 1);
+      arrow.beginFill(0xffd782, 1);
+      arrow.drawPolygon([[-5, -22], [5, -22], [5, -12], [11, -12], [0, 0], [-11, -12], [-5, -12]]
+        .flatMap(([x, y]) => [tip.x + x * scale, tip.y + y * scale]));
+      arrow.endFill();
+      state.arrowShapeKey = shapeKey;
+    }
     this.animatedArrows.add(arrow);
     this.syncSelectionAnimation();
   }
@@ -982,7 +990,28 @@ export class IsometricBoardOverlay {
     return null;
   }
 
+  invalidateProximity() {
+    this.proximityRevision++;
+    this.proximityCache = null;
+  }
+
+  refreshProximityToken(token) {
+    const doc = token?.document;
+    if (!doc) return;
+    const key = [doc.parent?.id, doc.x, doc.y, doc.width, doc.height, doc.disposition, doc.hidden,
+      doc.isSecret, token.visible, token.isVisible, token.destroyed, token.isPreview].join("|");
+    if (this.proximityTokens.get(token) === key) return;
+    this.proximityTokens.set(token, key);
+    this.invalidateProximity();
+  }
+
   closeEnemyCells(token, footprint, layout) {
+    const key = [this.canvas?.scene?.id, this.game?.user?.id, this.game?.user?.isGM,
+      this.proximityRevision, token?.document?.id, token?.document?.disposition,
+      footprint?.column, footprint?.row, footprint?.size,
+      layout.size, layout.originX, layout.originY, layout.cellWidth, layout.cellHeight,
+      layout.centerX, layout.centerY, layout.cos, layout.sin].join("|");
+    if (this.proximityCache?.key === key) return this.proximityCache.cells;
     const cells = new Set();
     if (!footprint) return cells;
     const dispositions = this.env.CONST?.TOKEN_DISPOSITIONS;
@@ -999,6 +1028,7 @@ export class IsometricBoardOverlay {
       // Close is measured between bases; every square occupied by that enemy is highlighted.
       for (const occupied of footprintCells(enemy)) cells.add(occupied.row * layout.size + occupied.column);
     }
+    this.proximityCache = { key, cells };
     return cells;
   }
 
@@ -1205,6 +1235,8 @@ export class IsometricBoardOverlay {
   }
 
   destroy() {
+    this.invalidateProximity();
+    this.proximityTokens = new WeakMap();
     this.finishPanelDrag(null, true);
     this.settingsVisible = false;
     this.setGridMoveMode(false);
@@ -1284,10 +1316,10 @@ export function registerIsometricBoard(environment = globalThis) {
       else creatingCells.set(operation, new Set(keys));
     }
   });
-  hooks.on("refreshToken", token => { board.refreshTokenSelection(token); board.schedule(); });
-  hooks.on("destroyToken", token => board.clearTokenSelection(token));
+  hooks.on("refreshToken", token => { board.refreshProximityToken(token); board.refreshTokenSelection(token); board.schedule(); });
+  hooks.on("destroyToken", token => { board.invalidateProximity(); board.clearTokenSelection(token); });
   for (const hook of ["controlToken", "createToken", "deleteToken", "updateToken", "sightRefresh", "targetToken"]) {
-    hooks.on(hook, () => board.schedule());
+    hooks.on(hook, () => { board.invalidateProximity(); board.schedule(); });
   }
   hooks.on("activateTokenLayer", () => board.schedule());
   hooks.on("deactivateTokenLayer", () => { board.setMoveMode(false); board.setGridMoveMode(false); });

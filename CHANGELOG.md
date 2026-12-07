@@ -30,6 +30,10 @@
 
 ### Added
 
+- Added a GM Support report preview with an explicit Copy action for versions, integration readiness, migration counters and initialization status, without campaign contents or automatic transmission.
+- Added bounded 60-card pages to Group Inventory and Boat Cargo while preserving complete quantities, slot totals and authoritative transfers.
+- Added reproducible release-package validation for transitive imports, exact path casing, templates, CSS assets and portable ZIP contents. CI now runs the package check; unused declarations are reported as lint warnings.
+
 - Added Land Battle miniature HP bars, reserve orders and defeated indicators, and an observer-accessible NPC sheet button in the unit inspector.
 - Added double-click access to a Land Battle unit's source NPC sheet, including reserves and normal observer permission checks. Added GM terrain painting, individual erasing, map fill, custom image browsing, Scene-saved terrain types and textures, and flat or tall hex-tile layouts. Included David Baumgart terrain presets supplied by the user, with attribution and source terms.
 
@@ -42,6 +46,13 @@
 - Boat attacks now lead the Overview in compact rows with expandable descriptions. The sheet adds partial hull repair estimates, a separate passenger manifest, and cargo transfers by quantity.
 
 ### Changed
+
+- Permanent arm, leg, foot and hand loss now also imposes -1 CON. Partial finger loss and tendon/muscle injuries do not receive this additional penalty. Existing limb-loss effects refresh through the active GM without rerolls; reaching four fingers lost applies the full hand-loss penalty once.
+
+
+- Moved settings names, hints, choices, menu headings and actor-creation labels into localization entries without changing stored setting keys or defaults.
+- Split Group registration into dialog, transport, refresh and maintenance helpers, and extracted linked-asset presentation from the Group Sheet controller.
+- Reused member/class data within each Group render with at most four concurrent lookups. Cached unchanged isometric enemy-proximity results and selection-arrow geometry, with invalidation on relevant token, sight and Scene changes.
 
 - Replaced Land Battle's Top-down/Isometric buttons and per-user view choice with **Terrain angle (°)** in Battle setup. It defaults to 0° (top-down), supports 0–80°, and saves per Scene for all viewers. Terrain, hit testing, painting, and movement follow the angle while miniatures remain upright.
 - Land Battle movement now uses drag-and-drop only; clicking selects units for inspection and editing. Deployed miniatures travel gradually through a shortest open hex route, avoiding occupied hexes. Movement animations resume through refreshes and angle changes and respect reduced-motion preferences.
@@ -69,6 +80,10 @@
 - Moved the Character Dashboard, matching Item sheets, themes, and dashboard settings into the separate MK-SD-Character-Sheet module. Existing assignments and sheet selections migrate there; MK-Shadowdark retains optional wounds, equipment, and authority-safe inventory integrations.
 
 ### Fixed
+
+- Group registration can retry after partial failures without duplicating hooks, sheets or socket handlers, and safely defers when optional APIs are unavailable.
+- Rejected malformed travel-assignment kinds and values, rechecked player control and GM authority inside queued assignments, and bounded chat-message deduplication memory.
+- Restricted automatic Group assignment/procedure normalization and HP initialization to the elected active GM while preserving secondary-GM manual controls.
 
 - Land Battle keeps selected and hovered figures above nearby miniatures, reserves label space at small hex sizes, preserves expanded panels through refreshes, and restores focus after keyboard selection. Terrain painting no longer advertises reserve dragging, and reserve units no longer show Withdraw.
 - Land Battle result recording preserves existing routing and rejects submissions from an earlier round.

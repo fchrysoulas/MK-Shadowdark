@@ -249,6 +249,24 @@ Apply these effects to the relevant actor or through an enabled transferring Eff
 
 Run `npm run syntax`, `npm run lint`, and `npm test` for repository validation. Public feature APIs are available through `game.modules.get("mk-shadowdark").api`.
 
+Run `npm run package` to create and verify `dist/package/mk-shadowdark.zip` without changing the version or publishing a release. Validation follows static imports, checks exact path casing, module templates and CSS assets, and verifies the ZIP inventory and file contents. Dynamic templates and Camping/effect icons ship as complete asset families. Foundry core `ui`, `icons`, and `fonts` URLs and system/optional-module resources are supplied by their owning packages; saved user-selected artwork remains external. The package excludes development files and rejects leftover extracted feature runtimes.
+
+Unused declarations are lint warnings. Export public APIs explicitly, prefix intentionally ignored callback parameters with `_`, and review new warnings before merging. Existing cleanup candidates remain visible under issue #239; do not hide them with broad lint suppressions or remove compatibility data as part of a lint change.
+
+GMs can open **Support report** in Module Settings to preview and explicitly copy platform/module versions, integration availability, migration counters, and initialization status. The report excludes campaign contents and authentication data and is never transmitted automatically.
+
+Group Inventory and Boat Cargo show up to 60 individual cards per page. Previous/Next controls reach all stored cards; total quantities, capacity, transfers and discard checks use the complete inventory.
+
+Before closing the affected UI/combat issues, verify on Foundry v13 and v14 with Shadowdark 4.x:
+
+- Connect two GMs and a player. Confirm only the elected GM initializes Group assignments/procedure state, then test GM handover and each GM's manual controls.
+- Submit manual Travelling rolls from both socket and chat fallback paths, revoke ownership while an assignment is queued, and confirm invalid activity kinds make no changes.
+- Open Group and Boat inventories with more than 60 cards, traverse pages, transfer/discard the last partial stack, and repeat as an observer. Confirm Party controls, narrow-width navigation and Active Torches still work.
+- Move, resize, hide, reveal, select and drag tokens on an isometric Scene; check Close highlights, animated/static selectors, sight changes and Scene switches.
+- Open native and custom configuration menus with a translated locale, then preview/copy the Support report with companions enabled, disabled and unavailable.
+
+The remaining cross-repository API and integration-test work is tracked in issues #241 and #242. GM Screen chat-history caching (#238) belongs to MK-SD-GM-Tools. Cleanup issue #239 remains deferred: the reference audit still finds compatibility readers and active Paper Chat artwork, and saved world/theme asset references must be checked before deleting assets.
+
 See [CHANGELOG.md](CHANGELOG.md) for release details and [GitHub Issues](https://github.com/fchrysoulas/MK-Shadowdark/issues) for bug reports.
 
 ## License and credits

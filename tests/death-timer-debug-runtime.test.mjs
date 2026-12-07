@@ -15,7 +15,7 @@ test("Death Timer verbose logging is gated by its debug setting", async () => {
   assert.match(runtime, /function dtLog\(\.\.\.args\) \{\n    if \(!isDebugEnabled\(\)\) return;/);
   assert.match(settings, /"deathTimerDebug"/);
   assert.match(settings, /registerSetting\("deathTimerDebug",/);
-  assert.match(settings, /name: "Death Timer \| Debug Mode"/);
+  assert.match(settings, /name: "MK_SHADOWDARK.settings.deathTimerDebug.name"/);
 });
 
 test("Death Timer keeps minimum turns and tooltip text fixed", async () => {

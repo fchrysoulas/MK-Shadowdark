@@ -134,6 +134,13 @@
       <section class="SD-box mk-boat-sheet-card">
         <div class="header mk-boat-section-header"><label>{{localize "MK_SHADOWDARK.boat.cargoHold"}}</label><span>{{mk.cargo.used}}/{{mk.cargo.capacity}} {{localize "MK_SHADOWDARK.boat.slots"}} <button type="button" class="mk-boat-info-button" data-action="cargo-help" title="{{localize 'MK_SHADOWDARK.boat.cargoHelpTitle'}}" aria-label="{{localize 'MK_SHADOWDARK.boat.cargoHelpTitle'}}"><i class="fas fa-info" aria-hidden="true"></i></button></span></div>
         {{#if mk.cargo.overCapacity}}<p class="mk-boat-warning" role="status">{{localize "MK_SHADOWDARK.boat.cargoOverCapacity"}}</p>{{/if}}
+        {{#if mk.cargo.pagination.hasPages}}
+        <nav class="mk-inventory-pagination" aria-label="{{localize 'MK_SHADOWDARK.inventoryPages.navigation'}}">
+          {{#if mk.cargo.pagination.hasPrevious}}<button type="button" data-action="cargo-page" data-page="{{mk.cargo.pagination.previous}}">{{localize 'MK_SHADOWDARK.inventoryPages.previous'}}</button>{{/if}}
+          <span role="status">{{localize 'MK_SHADOWDARK.inventoryPages.range' first=mk.cargo.pagination.first last=mk.cargo.pagination.last total=mk.cargo.pagination.total}}</span>
+          {{#if mk.cargo.pagination.hasNext}}<button type="button" data-action="cargo-page" data-page="{{mk.cargo.pagination.next}}">{{localize 'MK_SHADOWDARK.inventoryPages.next'}}</button>{{/if}}
+        </nav>
+        {{/if}}
         <div class="mk-boat-cargo-grid">
           {{#each mk.cargo.items}}
           <article class="mk-boat-cargo-item" data-cargo-item-id="{{id}}" data-item-quantity="{{quantity}}" data-source-quantity="{{sourceQuantity}}" draggable="{{../mk.canEdit}}">

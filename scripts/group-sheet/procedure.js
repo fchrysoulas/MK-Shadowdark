@@ -1,4 +1,5 @@
 import { MODULE_ID } from "./constants.js";
+import { isPrimaryActiveGm } from "./users.js";
 
 const GROUP_PROCEDURE = Object.freeze({
   EXPLORATION: "exploration",
@@ -119,7 +120,7 @@ async function setGroupProcedureState(actor, state, {
 async function ensureGroupProcedureState(actor, {
   user = globalThis.game?.user,
 } = {}) {
-  if (!actor?.update || !isGroupActor(actor) || !user?.isGM) return false;
+  if (!actor?.update || !isGroupActor(actor) || !isPrimaryActiveGm(user)) return false;
 
   const storedState = parseGroupProcedureState(getStoredGroupProcedure(actor)?.state);
   if (storedState) return false;

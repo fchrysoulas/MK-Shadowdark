@@ -413,3 +413,7 @@ button.mk-icon-button:disabled {
     grid-template-columns: 1fr;
   }
 }
+.mk-inventory-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; padding: 0.4rem; }
+.mk-inventory-pagination button { flex: 0 0 auto; width: auto; }
+.mk-inventory-pagination span { text-align: center; }
+.mk-support-report { width: 100%; min-height: 28rem; font-family: monospace; }

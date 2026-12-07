@@ -50,7 +50,8 @@ function installRuntime({ isGM = true, hookCalls = [] } = {}) {
   const previousHooks = globalThis.Hooks;
   const previousUi = globalThis.ui;
 
-  globalThis.game = { user: { isGM } };
+  const user = { id: "gm", active: true, isGM };
+  globalThis.game = { user, users: [user] };
   globalThis.Hooks = {
     callAll: (...args) => hookCalls.push(args),
   };

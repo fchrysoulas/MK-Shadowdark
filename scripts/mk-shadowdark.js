@@ -25,6 +25,17 @@ import { installGmToolsIntegration } from "./libs/gm-tools-integration.js";
     return mod.api;
   }
 
+  function initializeIntegration(api, name, install) {
+    api.initialization ??= {};
+    try {
+      install(api);
+      api.initialization[name] = "ready";
+    } catch (error) {
+      api.initialization[name] = "failed";
+      console.error(`${MODULE_ID} | Could not initialize ${name}.`, error);
+    }
+  }
+
   Hooks.once("init", () => {
     log("init");
   });
@@ -33,8 +44,8 @@ import { installGmToolsIntegration } from "./libs/gm-tools-integration.js";
     const api = ensureApiNamespace();
 
     if (api) {
-      installCharacterSheetIntegration(api);
-      installGmToolsIntegration(api);
+      initializeIntegration(api, "characterSheetIntegration", installCharacterSheetIntegration);
+      initializeIntegration(api, "gmToolsIntegration", installGmToolsIntegration);
       // Base Management was removed from mk-shadowdark.
       // Keep a harmless compatibility stub so old macros/modules that call it
       // fail gracefully instead of trying to create the removed dotted actor type.

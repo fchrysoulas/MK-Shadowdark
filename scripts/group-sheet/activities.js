@@ -562,6 +562,7 @@ function buildActivityMemberRoster(groupData, members = [], kind = ACTIVITY_KIND
 
 async function buildActivities(groupData, members = [], kind = ACTIVITY_KIND_CAMPING) {
   const result = [];
+  const membersByUuid = new Map(members.map(member => [member.uuid, member]));
   const activities = getActivitiesForKind(kind);
   const activityStore = getActivityStore(groupData, kind);
   const assignedByMember = getAssignedActivityByMember(groupData, kind);
@@ -575,6 +576,12 @@ async function buildActivities(groupData, members = [], kind = ACTIVITY_KIND_CAM
     const assigned = [];
 
     for (const uuid of actorUuids) {
+      const member = membersByUuid.get(uuid);
+      if (member) {
+        assigned.push({ uuid: member.uuid, name: member.name, img: member.img,
+          className: member.className, canRoll: member.canAssign });
+        continue;
+      }
       const assignedActor = await resolveActorFromUuid(uuid);
       if (!assignedActor) continue;
 

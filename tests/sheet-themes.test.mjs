@@ -86,6 +86,7 @@ test("shared settings register separate client themes and refresh open actor she
   const renders = [];
   const context = {
     console, Boolean, Number, String,
+    getSupportReportMenuDefinition: () => null,
     Hooks: { once(event, callback) { assert.equal(event, "init"); init = callback; } },
     game: {
       i18n: { localize: key => translations[key] ?? key },
@@ -102,7 +103,9 @@ test("shared settings register separate client themes and refresh open actor she
       other: { render() { assert.fail("Non-actor applications should not refresh"); } },
     } },
   };
-  vm.runInNewContext(readFileSync(new URL("../scripts/libs/settings.js", import.meta.url), "utf8"), context);
+  const settingsSource = readFileSync(new URL("../scripts/libs/settings.js", import.meta.url), "utf8")
+    .replace(/^import \{ getSupportReportMenuDefinition \} from [^\n]+;\s*/, "");
+  vm.runInNewContext(settingsSource, context);
   init();
   assert.equal(registered.has("mk-shadowdark.boatSheetTheme"), false);
   for (const key of ["groupSheetTheme", "bastionSheetTheme"]) {

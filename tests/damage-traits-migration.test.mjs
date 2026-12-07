@@ -64,6 +64,6 @@ test("Damage Traits migration is version-gated and centrally registered", () => 
   assert.match(runtime, /unsetFlag\(MODULE_ID, FEATURE_TRAITS_FLAG\)/);
 
   assert.match(settings, /registerSetting\(["']damageTraitsMigrationVersion["']/);
-  assert.match(settings, /name:\s*["']Damage Traits Migration Version["']/);
+  assert.match(settings, /name:\s*["']MK_SHADOWDARK.settings.damageTraitsMigrationVersion.name["']/);
   assert.match(settings, /config:\s*false/);
 });

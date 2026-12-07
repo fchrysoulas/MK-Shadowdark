@@ -426,6 +426,13 @@
         </header>
         <div class="mk-inventory-layout">
           <section class="mk-shared-items-panel">
+            {{#if mk.inventory.pagination.hasPages}}
+            <nav class="mk-inventory-pagination" aria-label="{{localize 'MK_SHADOWDARK.inventoryPages.navigation'}}">
+              {{#if mk.inventory.pagination.hasPrevious}}<button type="button" data-action="inventory-page" data-page="{{mk.inventory.pagination.previous}}">{{localize 'MK_SHADOWDARK.inventoryPages.previous'}}</button>{{/if}}
+              <span role="status">{{localize 'MK_SHADOWDARK.inventoryPages.range' first=mk.inventory.pagination.first last=mk.inventory.pagination.last total=mk.inventory.pagination.total}}</span>
+              {{#if mk.inventory.pagination.hasNext}}<button type="button" data-action="inventory-page" data-page="{{mk.inventory.pagination.next}}">{{localize 'MK_SHADOWDARK.inventoryPages.next'}}</button>{{/if}}
+            </nav>
+            {{/if}}
             <div class="mk-shared-items-grid {{#unless mk.inventory.hasItems}}is-empty{{/unless}}" aria-label="Shared inventory items">
               {{#each mk.inventory.items}}
               <article class="mk-shared-item-row" data-item-id="{{id}}" data-item-quantity="{{quantity}}" data-source-quantity="{{sourceQuantity}}" title="{{localize 'MK_SHADOWDARK.groupSheet.inventory.cardHint'}}">

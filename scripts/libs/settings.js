@@ -1,3 +1,5 @@
+import { getSupportReportMenuDefinition } from "../support-report/support-report.js";
+
 (() => {
   const MODULE_ID = "mk-shadowdark";
   const SUBMODULE = "Settings";
@@ -6,43 +8,43 @@
   const FEATURE_SETTINGS = [
     {
       key: "autoDamage",
-      title: "Auto Damage",
-      hint: "Configure automatic damage and healing application, timing, dice, and token feedback.",
+      title: "MK_SHADOWDARK.menus.autoDamage.title",
+      hint: "MK_SHADOWDARK.menus.autoDamage.hint",
       icon: "fas fa-heart-crack",
       settings: ["autoDamageEnabled", "damageTraitsEnabled", "autoDamageGMOnly", "autoDamageShakeTokens", "sunderingDecisionSeconds", "autoDamageDelayMs", "autoDamageDebug"]
     },
     {
       key: "tokenShadows",
-      title: "Token Shadows",
-      hint: "Configure token shadow dimensions, position, opacity, and blur.",
+      title: "MK_SHADOWDARK.menus.tokenShadows.title",
+      hint: "MK_SHADOWDARK.menus.tokenShadows.hint",
       icon: "fas fa-circle-half-stroke",
       settings: ["tokenShadowsEnabled", "tokenShadowWidthFactor", "tokenShadowHeightGridFactor", "tokenShadowOffsetYFactor", "tokenShadowAlpha", "tokenShadowBlur", "tokenShadowBlurQuality"]
     },
     {
       key: "deathTimer",
-      title: "Death Timer",
-      hint: "Configure the character-sheet death timer button and its effect.",
+      title: "MK_SHADOWDARK.menus.deathTimer.title",
+      hint: "MK_SHADOWDARK.menus.deathTimer.hint",
       icon: "fas fa-hourglass-half",
       settings: ["deathTimerEnabled", "deathTimerIcon", "deathTimerDebug"]
     },
     {
       key: "editableQuantity",
-      title: "Editable Quantity",
-      hint: "Configure direct inventory quantity editing.",
+      title: "MK_SHADOWDARK.menus.editableQuantity.title",
+      hint: "MK_SHADOWDARK.menus.editableQuantity.hint",
       icon: "fas fa-pen-to-square",
       settings: ["editableQtyEnabled"]
     },
     {
       key: "quickdraw",
-      title: "Quickdraw",
-      hint: "Configure Quickdraw toggles, sorting, limits, and diagnostics.",
+      title: "MK_SHADOWDARK.menus.quickdraw.title",
+      hint: "MK_SHADOWDARK.menus.quickdraw.hint",
       icon: "fas fa-bolt",
       settings: ["quickdrawEnabled", "quickdrawIconEnabled", "quickdrawAutoSort", "quickdrawLimit", "characterSheetTweaksHighlightEquipped", "debug"]
     },
     {
       key: "characterSheet",
-      title: "Character Sheet Tweaks",
-      hint: "Configure global sheet styling, imagery, visual tweaks, and diagnostics.",
+      title: "MK_SHADOWDARK.menus.characterSheet.title",
+      hint: "MK_SHADOWDARK.menus.characterSheet.hint",
       icon: "fas fa-address-card",
       width: 850,
       height: 720,
@@ -53,23 +55,23 @@
       ],
       sections: [
         {
-          title: "General",
+          title: "MK_SHADOWDARK.menus.sections.general",
           settings: ["characterSheetTweaksEnabled", "attackWeaponPropertiesEnabled", "sheetStyleEditorEnabled"]
         },
         {
-          title: "Appearance",
+          title: "MK_SHADOWDARK.menus.sections.appearance",
           settings: ["characterSheetTweaksBustPortrait", "characterSheetTweaksHeaderBackgroundImage"]
         },
         {
-          title: "Advanced",
+          title: "MK_SHADOWDARK.menus.sections.advanced",
           settings: ["sheetStyleEditorCss", "characterSheetTweaksDebug"]
         }
       ]
     },
     {
       key: "paperChat",
-      title: "Paper Chat",
-      hint: "Configure chat-message themes and the GM visual style editor.",
+      title: "MK_SHADOWDARK.menus.paperChat.title",
+      hint: "MK_SHADOWDARK.menus.paperChat.hint",
       icon: "fas fa-scroll",
       width: 850,
       height: 660,
@@ -79,29 +81,29 @@
       ],
       sections: [
         {
-          title: "General",
+          title: "MK_SHADOWDARK.menus.sections.general",
           settings: [
             "paperChatEnabled", "paperChatStyle", "paperChatApplyToCharacterSheets",
             "paperChatStyleEditorEnabled"
           ]
         },
         {
-          title: "Advanced",
+          title: "MK_SHADOWDARK.menus.sections.advanced",
           settings: ["paperChatEditorCss"]
         }
       ]
     },
     {
       key: "journalSheet",
-      title: "Journal Sheet",
-      hint: "Configure whether the MK-Shadowdark Journal sheet is available and whether it is the world default.",
+      title: "MK_SHADOWDARK.menus.journalSheet.title",
+      hint: "MK_SHADOWDARK.menus.journalSheet.hint",
       icon: "fas fa-book-open",
       settings: ["journalSheetEnabled", "journalSheetDefault"]
     },
     {
       key: "summaryBar",
-      title: "Summary Bar",
-      hint: "Configure the independent character summary bar, its contents, appearance, position, and diagnostics.",
+      title: "MK_SHADOWDARK.menus.summaryBar.title",
+      hint: "MK_SHADOWDARK.menus.summaryBar.hint",
       icon: "fas fa-chart-simple",
       settings: [
         "characterSheetTweaksSummaryBar", "characterSheetTweaksBarElements", "characterSheetTweaksRestMode",
@@ -112,8 +114,8 @@
     },
     {
       key: "focusTracker",
-      title: "Focus Tracker",
-      hint: "Configure Focus spell tracking, maintenance reminders, displays, and capacity.",
+      title: "MK_SHADOWDARK.menus.focusTracker.title",
+      hint: "MK_SHADOWDARK.menus.focusTracker.hint",
       icon: "fas fa-brain",
       settings: [
         "focusTrackerEnabled", "focusTrackerTurnReminders", "focusTrackerDamagePrompts",
@@ -121,30 +123,30 @@
       ],
       sections: [
         {
-          title: "Automation",
+          title: "MK_SHADOWDARK.menus.sections.automation",
           settings: ["focusTrackerEnabled", "focusTrackerTurnReminders", "focusTrackerDamagePrompts"]
         },
         {
-          title: "Display",
+          title: "MK_SHADOWDARK.menus.sections.display",
           settings: ["focusTrackerSummaryBar", "focusTrackerTokenHud"]
         },
         {
-          title: "Capacity and Diagnostics",
+          title: "MK_SHADOWDARK.menus.sections.capacity_and_diagnostics",
           settings: ["focusTrackerDefaultCapacity", "focusTrackerDebug"]
         }
       ]
     },
     {
       key: "equipmentHands",
-      title: "Equipment Hands",
-      hint: "Configure equipped-hand rules, limits, dual wielding, and diagnostics.",
+      title: "MK_SHADOWDARK.menus.equipmentHands.title",
+      hint: "MK_SHADOWDARK.menus.equipmentHands.hint",
       icon: "fas fa-hand",
       settings: ["equipmentHandsEnabled", "equipmentHandsMode", "equipmentHandsMaxHands", "equipmentHandsAllowDualWield", "equipmentHandsIgnoreStashed", "equipmentHandsDebug"]
     },
     {
       key: "tokenEquipment",
-      title: "Token Equipment Display",
-      hint: "Show held and Quickdraw item icons around player tokens and configure their visibility, interaction, size, anchor, and position.",
+      title: "MK_SHADOWDARK.menus.tokenEquipment.title",
+      hint: "MK_SHADOWDARK.menus.tokenEquipment.hint",
       icon: "fas fa-hand-holding",
       width: 760,
       height: 760,
@@ -160,21 +162,21 @@
       ],
       sections: [
         {
-          title: "General",
+          title: "MK_SHADOWDARK.menus.sections.general",
           settings: [
             "tokenEquipmentEnabled", "tokenEquipmentVisibility",
             "tokenEquipmentClickAction", "tokenEquipmentShowQuickdraw"
           ]
         },
         {
-          title: "Icon Frames",
+          title: "MK_SHADOWDARK.menus.sections.icon_frames",
           settings: [
             "tokenEquipmentBorderEnabled", "tokenEquipmentBorderWidth",
             "tokenEquipmentHeldBorderColor", "tokenEquipmentQuickdrawBorderColor"
           ]
         },
         {
-          title: "Held Items",
+          title: "MK_SHADOWDARK.menus.sections.held_items",
           settings: [
             "tokenEquipmentHeldScale", "tokenEquipmentHeldOpacity",
             "tokenEquipmentHeldAnchor",
@@ -182,7 +184,7 @@
           ]
         },
         {
-          title: "Quickdraw Items",
+          title: "MK_SHADOWDARK.menus.sections.quickdraw_items",
           settings: [
             "tokenEquipmentQuickdrawScale", "tokenEquipmentQuickdrawOpacity",
             "tokenEquipmentQuickdrawPadding",
@@ -191,7 +193,7 @@
           ]
         },
         {
-          title: "Diagnostics",
+          title: "MK_SHADOWDARK.menus.sections.diagnostics",
           settings: ["tokenEquipmentDebug"]
         }
       ]
@@ -199,8 +201,8 @@
 
     {
       key: "groupSheet",
-      title: "Group Sheet",
-      hint: "Configure Group actors, member presentation, camping supplies, tab backgrounds, travel progress, and weather tables.",
+      title: "MK_SHADOWDARK.menus.groupSheet.title",
+      hint: "MK_SHADOWDARK.menus.groupSheet.hint",
       icon: "fas fa-users",
       settings: [
         "enableGroupActors", "groupEncountersEnabled", "groupSheetTheme", "bastionSheetTheme", "groupSheetAssignedTokenSize", "groupSheetMemberPortraitSize", "groupSheetActivityColumns", "groupSheetCampingFoodKeywords",
@@ -210,7 +212,7 @@
       ],
       sections: [
         {
-          title: "General",
+          title: "MK_SHADOWDARK.menus.sections.general",
           settings: ["enableGroupActors", "groupEncountersEnabled", "groupSheetAssignedTokenSize", "groupSheetMemberPortraitSize", "groupSheetActivityColumns"]
         },
         {
@@ -218,40 +220,40 @@
           settings: ["groupSheetTheme", "bastionSheetTheme"]
         },
         {
-          title: "Camping",
+          title: "MK_SHADOWDARK.menus.sections.camping",
           settings: ["groupSheetCampingFoodKeywords", "groupSheetCampingTorchKeywords"]
         },
         {
-          title: "Tab Backgrounds",
+          title: "MK_SHADOWDARK.menus.sections.tab_backgrounds",
           settings: [
             "groupSheetTabBackgroundTraveling", "groupSheetTabBackgroundCamping", "groupSheetTabBackgroundInventory",
             "groupSheetTabBackgroundHirelings", "groupSheetTabBackgroundMounts"
           ]
         },
         {
-          title: "Travel and Weather",
+          title: "MK_SHADOWDARK.menus.sections.travel_and_weather",
           settings: ["groupSheetTravelProgressDurationMs", "groupSheetWeatherTemperatureTable", "groupSheetWeatherWindSpeedTable"]
         }
       ]
     },
     {
       key: "targetingAutomation",
-      title: "Targeting and Spell Automation",
-      hint: "Configure target selection, target-aware spell DCs, and spell effect transfer.",
+      title: "MK_SHADOWDARK.menus.targetingAutomation.title",
+      hint: "MK_SHADOWDARK.menus.targetingAutomation.hint",
       icon: "fas fa-crosshairs",
       settings: ["targetingAssistantEnabled", "targetedSpellDcEnabled", "spellEffectsEnabled"]
     },
     {
       key: "utilityRuntimes",
-      title: "Utility Runtimes",
-      hint: "Enable or disable independent reporting, torch, and compatibility helpers.",
+      title: "MK_SHADOWDARK.menus.utilityRuntimes.title",
+      hint: "MK_SHADOWDARK.menus.utilityRuntimes.hint",
       icon: "fas fa-toolbox",
       settings: ["chatReportingEnabled", "torchAttackEnabled", "automatedAnimationsCompatibilityEnabled"]
     },
     {
       key: "corpseToken",
-      title: "Corpse Token",
-      hint: "Configure automatic corpse images, placement, timing, restoration, and scene scanning.",
+      title: "MK_SHADOWDARK.menus.corpseToken.title",
+      hint: "MK_SHADOWDARK.menus.corpseToken.hint",
       icon: "fas fa-skull",
       settings: [
         "corpseTokenEnabled", "corpseTokenImage", "corpseTokenOnlyNpcs", "corpseTokenWidth", "corpseTokenHeight",
@@ -355,7 +357,7 @@
     static get defaultOptions() {
       return foundry.utils.mergeObject(super.defaultOptions, {
         id: `${MODULE_ID}-${this.feature.key}-settings`,
-        title: `${MODULE_ID} | ${this.feature.title}`,
+        title: `${MODULE_ID} | ${localize(this.feature.title)}`,
         template: FEATURE_SETTINGS_TEMPLATE,
         width: this.feature.width ?? 680,
         height: this.feature.height ?? "auto",
@@ -367,8 +369,8 @@
     getData() {
       const feature = this.constructor.feature;
       return {
-        title: feature.title,
-        hint: feature.hint,
+        title: localize(feature.title),
+        hint: localize(feature.hint),
         sections: featureSections(feature)
       };
     }
@@ -404,7 +406,7 @@
     }
 
     const sortedFeatures = [...FEATURE_SETTINGS].sort((left, right) => (
-      left.title.localeCompare(right.title, game.i18n?.lang, { sensitivity: "base" })
+      localize(left.title).localeCompare(localize(right.title), game.i18n?.lang, { sensitivity: "base" })
     ));
 
     for (const feature of sortedFeatures) {
@@ -413,7 +415,7 @@
 
       game.settings.registerMenu(MODULE_ID, `${feature.key}Settings`, {
         name: feature.title,
-        label: "Configure",
+        label: "MK_SHADOWDARK.settings.configure",
         hint: feature.hint,
         icon: feature.icon,
         type: FeatureMenu,
@@ -460,7 +462,7 @@
   }
 
   function weatherRollTableChoices() {
-    const choices = { "": "Select a Rollable Table" };
+    const choices = { "": localize("MK_SHADOWDARK.settings.selectRollTable") };
     const tables = Array.from(game.tables ?? []).sort((left, right) => (
       String(left.name ?? "").localeCompare(String(right.name ?? ""), game.i18n?.lang, { sensitivity: "base" })
     ));
@@ -494,8 +496,8 @@
     /* -------------------- */
 
     registerSetting("journalSheetEnabled", {
-      name: "Journal Sheet | Enabled",
-      hint: "Registers the MK-Shadowdark Journal sheet so it can be selected. Disable to leave Foundry and third-party Journal sheets available without changing Journal content.",
+      name: "MK_SHADOWDARK.settings.journalSheetEnabled.name",
+      hint: "MK_SHADOWDARK.settings.journalSheetEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -504,8 +506,8 @@
     });
 
     registerSetting("journalSheetDefault", {
-      name: "Journal Sheet | Use as Default",
-      hint: "When enabled, the MK-Shadowdark Journal sheet is used as the default for Journal Entries and their pages.",
+      name: "MK_SHADOWDARK.settings.journalSheetDefault.name",
+      hint: "MK_SHADOWDARK.settings.journalSheetDefault.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -518,8 +520,8 @@
     /* -------------------- */
 
     registerSetting("paperChatEnabled", {
-      name: "Paper Chat | Enabled",
-      hint: "Styles chat messages using the selected paper-inspired theme.",
+      name: "MK_SHADOWDARK.settings.paperChatEnabled.name",
+      hint: "MK_SHADOWDARK.settings.paperChatEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -528,32 +530,32 @@
     });
 
     registerSetting("paperChatStyle", {
-      name: "Paper Chat | Style",
-      hint: "Select the texture and color treatment used for chat messages.",
+      name: "MK_SHADOWDARK.settings.paperChatStyle.name",
+      hint: "MK_SHADOWDARK.settings.paperChatStyle.hint",
       scope: "world",
       config: true,
       type: String,
       default: "parchment-scroll",
       choices: {
-        "parchment-scroll": "Parchment Scroll",
-        "clean-parchment": "Clean Parchment",
-        "dark-grimoire": "Dark Grimoire",
-        "torn-field-note": "Torn Field Note",
-        "illuminated-manuscript": "Illuminated Manuscript",
-        "dungeon-ledger": "Dungeon Ledger",
-        "crimson-dispatch": "Crimson Dispatch",
-        "moonlit-arcana": "Moonlit Arcana",
-        "obsidian-sun": "Obsidian Sun",
-        "tyrants-decree": "Tyrant's Decree",
-        "silt-sea-chart": "Silt Sea Chart",
-        "bloodsand-arena": "Bloodsand Arena"
+        "parchment-scroll": "MK_SHADOWDARK.settings.paperChatStyle.choices.parchment-scroll",
+        "clean-parchment": "MK_SHADOWDARK.settings.paperChatStyle.choices.clean-parchment",
+        "dark-grimoire": "MK_SHADOWDARK.settings.paperChatStyle.choices.dark-grimoire",
+        "torn-field-note": "MK_SHADOWDARK.settings.paperChatStyle.choices.torn-field-note",
+        "illuminated-manuscript": "MK_SHADOWDARK.settings.paperChatStyle.choices.illuminated-manuscript",
+        "dungeon-ledger": "MK_SHADOWDARK.settings.paperChatStyle.choices.dungeon-ledger",
+        "crimson-dispatch": "MK_SHADOWDARK.settings.paperChatStyle.choices.crimson-dispatch",
+        "moonlit-arcana": "MK_SHADOWDARK.settings.paperChatStyle.choices.moonlit-arcana",
+        "obsidian-sun": "MK_SHADOWDARK.settings.paperChatStyle.choices.obsidian-sun",
+        "tyrants-decree": "MK_SHADOWDARK.settings.paperChatStyle.choices.tyrants-decree",
+        "silt-sea-chart": "MK_SHADOWDARK.settings.paperChatStyle.choices.silt-sea-chart",
+        "bloodsand-arena": "MK_SHADOWDARK.settings.paperChatStyle.choices.bloodsand-arena"
       },
       onChange: refreshPaperChat
     });
 
     registerSetting("paperChatStyleEditorEnabled", {
-      name: "Paper Chat | GM Style Editor",
-      hint: "Adds a GM-only paintbrush control. While editing, right-click a chat element to customize it for the selected theme.",
+      name: "MK_SHADOWDARK.settings.paperChatStyleEditorEnabled.name",
+      hint: "MK_SHADOWDARK.settings.paperChatStyleEditorEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -562,8 +564,8 @@
     });
 
     registerSetting("paperChatApplyToCharacterSheets", {
-      name: "Paper Chat | Apply Theme to Character Sheets",
-      hint: "Applies the selected Paper Chat background and supporting palette below the tabs in player sheets. The active tab matches the body; the header and other navigation remain unchanged.",
+      name: "MK_SHADOWDARK.settings.paperChatApplyToCharacterSheets.name",
+      hint: "MK_SHADOWDARK.settings.paperChatApplyToCharacterSheets.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -572,8 +574,8 @@
     });
 
     registerSetting("paperChatEditorCss", {
-      name: "Paper Chat | Global Style CSS",
-      hint: "Theme-specific world CSS generated by the visual editor. Saving synchronizes it to every connected client.",
+      name: "MK_SHADOWDARK.settings.paperChatEditorCss.name",
+      hint: "MK_SHADOWDARK.settings.paperChatEditorCss.hint",
       scope: "world",
       config: true,
       type: String,
@@ -588,8 +590,8 @@
     /* -------------------- */
 
     registerSetting("autoDamageEnabled", {
-      name: "Auto Damage | Enabled",
-      hint: "Automatically damage or heal targeted tokens from attack and spell rolls. Healing spells use Shadowdark's spell damage type.",
+      name: "MK_SHADOWDARK.settings.autoDamageEnabled.name",
+      hint: "MK_SHADOWDARK.settings.autoDamageEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -597,8 +599,8 @@
     });
 
     registerSetting("damageTraitsEnabled", {
-      name: "Auto Damage | Property Damage Modifiers",
-      hint: "Lets matching Properties on NPC Features provide resistance, immunity, or vulnerability to damage.",
+      name: "MK_SHADOWDARK.settings.damageTraitsEnabled.name",
+      hint: "MK_SHADOWDARK.settings.damageTraitsEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -606,8 +608,8 @@
     });
 
     registerSetting("autoDamageGMOnly", {
-      name: "Auto Damage | GM Only",
-      hint: "If enabled, only the GM client applies automatic damage.",
+      name: "MK_SHADOWDARK.settings.autoDamageGMOnly.name",
+      hint: "MK_SHADOWDARK.settings.autoDamageGMOnly.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -615,8 +617,8 @@
     });
 
     registerSetting("autoDamageShakeTokens", {
-      name: "Auto Damage | Shake Damaged Tokens",
-      hint: "When a token takes auto-applied damage, briefly shake it on the canvas.",
+      name: "MK_SHADOWDARK.settings.autoDamageShakeTokens.name",
+      hint: "MK_SHADOWDARK.settings.autoDamageShakeTokens.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -624,8 +626,8 @@
     });
 
     registerSetting("autoDamageDelayMs", {
-      name: "Auto Damage | Delay (ms)",
-      hint: "Wait this many milliseconds after a successful hit before auto-applying damage. 0 means no delay.",
+      name: "MK_SHADOWDARK.settings.autoDamageDelayMs.name",
+      hint: "MK_SHADOWDARK.settings.autoDamageDelayMs.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -648,8 +650,8 @@
     });
 
     registerSetting("autoDamageDebug", {
-      name: "Auto Damage | Debug Mode",
-      hint: "Logs detailed Auto Damage processing information to the browser console.",
+      name: "MK_SHADOWDARK.settings.autoDamageDebug.name",
+      hint: "MK_SHADOWDARK.settings.autoDamageDebug.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -674,8 +676,8 @@
     });
 
     registerSetting("tokenShadowsEnabled", {
-      name: "Token Shadows | Enabled",
-      hint: "Draw a shadow under tokens.",
+      name: "MK_SHADOWDARK.settings.tokenShadowsEnabled.name",
+      hint: "MK_SHADOWDARK.settings.tokenShadowsEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -684,8 +686,8 @@
     });
 
     registerSetting("tokenShadowWidthFactor", {
-      name: "Token Shadows | Width Factor",
-      hint: "Controls the shadow width relative to the token width. Default 0.75.",
+      name: "MK_SHADOWDARK.settings.tokenShadowWidthFactor.name",
+      hint: "MK_SHADOWDARK.settings.tokenShadowWidthFactor.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -699,8 +701,8 @@
     });
 
     registerSetting("tokenShadowHeightGridFactor", {
-      name: "Token Shadows | Height Grid Factor",
-      hint: "Controls the shadow height relative to the grid size. Default 0.12.",
+      name: "MK_SHADOWDARK.settings.tokenShadowHeightGridFactor.name",
+      hint: "MK_SHADOWDARK.settings.tokenShadowHeightGridFactor.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -714,8 +716,8 @@
     });
 
     registerSetting("tokenShadowOffsetYFactor", {
-      name: "Token Shadows | Y Offset Factor",
-      hint: "Controls how high the shadow sits under the token. Higher values move it higher. Default 1.1.",
+      name: "MK_SHADOWDARK.settings.tokenShadowOffsetYFactor.name",
+      hint: "MK_SHADOWDARK.settings.tokenShadowOffsetYFactor.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -729,8 +731,8 @@
     });
 
     registerSetting("tokenShadowAlpha", {
-      name: "Token Shadows | Opacity",
-      hint: "Shadow opacity. 0 is invisible, 1 is fully opaque. Default 0.55.",
+      name: "MK_SHADOWDARK.settings.tokenShadowAlpha.name",
+      hint: "MK_SHADOWDARK.settings.tokenShadowAlpha.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -744,8 +746,8 @@
     });
 
     registerSetting("tokenShadowBlur", {
-      name: "Token Shadows | Blur Strength",
-      hint: "Controls how soft or blurry the token shadow appears. Set to 0 for a hard shadow. Default 5.",
+      name: "MK_SHADOWDARK.settings.tokenShadowBlur.name",
+      hint: "MK_SHADOWDARK.settings.tokenShadowBlur.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -759,8 +761,8 @@
     });
 
     registerSetting("tokenShadowBlurQuality", {
-      name: "Token Shadows | Blur Quality",
-      hint: "Controls blur smoothness. Higher values look smoother but cost more performance. Default 2.",
+      name: "MK_SHADOWDARK.settings.tokenShadowBlurQuality.name",
+      hint: "MK_SHADOWDARK.settings.tokenShadowBlurQuality.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -778,7 +780,7 @@
     /* -------------------- */
 
     registerSetting("deathTimerEnabled", {
-      name: "Death Timer | Enable Death Timer",
+      name: "MK_SHADOWDARK.settings.deathTimerEnabled.name",
       hint: "MK_SHADOWDARK.deathTimer.portraitHint",
       scope: "world",
       config: true,
@@ -788,7 +790,7 @@
     });
 
     registerSetting("deathTimerIcon", {
-      name: "Death Timer | Icon Class",
+      name: "MK_SHADOWDARK.settings.deathTimerIcon.name",
       hint: "MK_SHADOWDARK.deathTimer.iconHint",
       scope: "world",
       config: true,
@@ -798,8 +800,8 @@
     });
 
     registerSetting("deathTimerDebug", {
-      name: "Death Timer | Debug Mode",
-      hint: "Writes detailed Death Timer damage, authority, and state diagnostics to the browser console.",
+      name: "MK_SHADOWDARK.settings.deathTimerDebug.name",
+      hint: "MK_SHADOWDARK.settings.deathTimerDebug.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -811,8 +813,8 @@
     /* -------------------- */
 
     registerSetting("editableQtyEnabled", {
-      name: "Inventory Quantity | Editable Qty Field",
-      hint: "Allows item quantities on actor sheets to be edited directly from the carried gear list.",
+      name: "MK_SHADOWDARK.settings.editableQtyEnabled.name",
+      hint: "MK_SHADOWDARK.settings.editableQtyEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -825,8 +827,8 @@
     /* -------------------- */
 
     registerSetting("quickdrawEnabled", {
-      name: "Quickdraw | Enabled",
-      hint: "Enables Quickdraw toggles, sorting, row highlighting, summary cards, and limit calculations. Existing Quickdraw assignments are preserved while disabled.",
+      name: "MK_SHADOWDARK.settings.quickdrawEnabled.name",
+      hint: "MK_SHADOWDARK.settings.quickdrawEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -835,8 +837,8 @@
     });
 
     registerSetting("quickdrawIconEnabled", {
-      name: "Quickdraw | Enable Toggles",
-      hint: "Adds a clickable Quickdraw icon to eligible inventory rows only: Weapon, Basic, Armor, Potion, Wand, Scroll.",
+      name: "MK_SHADOWDARK.settings.quickdrawIconEnabled.name",
+      hint: "MK_SHADOWDARK.settings.quickdrawIconEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -845,8 +847,8 @@
     });
 
     registerSetting("quickdrawAutoSort", {
-      name: "Quickdraw | Auto-sort Items",
-      hint: "Sorts every inventory group with Quickdraw items first, followed by all remaining items alphabetically.",
+      name: "MK_SHADOWDARK.settings.quickdrawAutoSort.name",
+      hint: "MK_SHADOWDARK.settings.quickdrawAutoSort.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -855,8 +857,8 @@
     });
 
     registerSetting("quickdrawLimit", {
-      name: "Quickdraw | Limit Expression",
-      hint: "Maximum Quickdraw items per character. Examples: 3; max(1, @dex.mod); max(1, @dex.mod + gear(\"bandolier\", 2)). The optional second gear() value is the slots granted per carried item quantity. 0 means unlimited.",
+      name: "MK_SHADOWDARK.settings.quickdrawLimit.name",
+      hint: "MK_SHADOWDARK.settings.quickdrawLimit.hint",
       scope: "world",
       config: true,
       type: String,
@@ -865,8 +867,8 @@
     });
 
     registerSetting("debug", {
-      name: "Quickdraw | Debug Mode",
-      hint: "Logs Quickdraw debug information to the browser console.",
+      name: "MK_SHADOWDARK.settings.debug.name",
+      hint: "MK_SHADOWDARK.settings.debug.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -880,8 +882,8 @@
     /* Targeting and Spell Automation */
 
     registerSetting("targetingAssistantEnabled", {
-      name: "Targeting Assistant | Enabled",
-      hint: "Adds live target panels and target validation to Shadowdark attack and spell roll dialogs. A reload may be required after changing this setting.",
+      name: "MK_SHADOWDARK.settings.targetingAssistantEnabled.name",
+      hint: "MK_SHADOWDARK.settings.targetingAssistantEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -889,8 +891,8 @@
     });
 
     registerSetting("targetedSpellDcEnabled", {
-      name: "Targeted Spell DC | Enabled",
-      hint: "Applies target-owned spell DC Active Effects to Shadowdark spell rolls. A reload may be required after changing this setting.",
+      name: "MK_SHADOWDARK.settings.targetedSpellDcEnabled.name",
+      hint: "MK_SHADOWDARK.settings.targetedSpellDcEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -898,8 +900,8 @@
     });
 
     registerSetting("spellEffectsEnabled", {
-      name: "Spell Effects | Enabled",
-      hint: "Transfers targeted spell Effect items and performs Focus spell-effect cleanup. Existing transferred effects are preserved while disabled.",
+      name: "MK_SHADOWDARK.settings.spellEffectsEnabled.name",
+      hint: "MK_SHADOWDARK.settings.spellEffectsEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -909,8 +911,8 @@
     /* Utility Runtimes */
 
     registerSetting("chatReportingEnabled", {
-      name: "Chat Reporting | Enabled",
-      hint: "Posts MK Luck gain and loss reports from Shadowdark character sheets.",
+      name: "MK_SHADOWDARK.settings.chatReportingEnabled.name",
+      hint: "MK_SHADOWDARK.settings.chatReportingEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -918,8 +920,8 @@
     });
 
     registerSetting("torchAttackEnabled", {
-      name: "Torch Attack | Enabled",
-      hint: "Adds MK torch attack and light-source equip helpers to Shadowdark player sheets.",
+      name: "MK_SHADOWDARK.settings.torchAttackEnabled.name",
+      hint: "MK_SHADOWDARK.settings.torchAttackEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -927,8 +929,8 @@
     });
 
     registerSetting("automatedAnimationsCompatibilityEnabled", {
-      name: "Automated Animations Compatibility | Enabled",
-      hint: "Adds the Shadowdark item UUID compatibility flag used by Automated Animations.",
+      name: "MK_SHADOWDARK.settings.automatedAnimationsCompatibilityEnabled.name",
+      hint: "MK_SHADOWDARK.settings.automatedAnimationsCompatibilityEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -936,8 +938,8 @@
     });
 
     registerSetting("focusTrackerEnabled", {
-      name: "Focus Tracker | Enabled",
-      hint: "Track active Focus spells and their maintenance checks.",
+      name: "MK_SHADOWDARK.settings.focusTrackerEnabled.name",
+      hint: "MK_SHADOWDARK.settings.focusTrackerEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -946,8 +948,8 @@
     });
 
     registerSetting("focusTrackerTurnReminders", {
-      name: "Focus Tracker | Start-of-Turn Reminders",
-      hint: "Whisper a Focus-check reminder when combat reaches the caster's turn.",
+      name: "MK_SHADOWDARK.settings.focusTrackerTurnReminders.name",
+      hint: "MK_SHADOWDARK.settings.focusTrackerTurnReminders.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -955,8 +957,8 @@
     });
 
     registerSetting("focusTrackerDamagePrompts", {
-      name: "Focus Tracker | Damage Prompts",
-      hint: "Prompt for an immediate Focus check when the caster's HP decreases.",
+      name: "MK_SHADOWDARK.settings.focusTrackerDamagePrompts.name",
+      hint: "MK_SHADOWDARK.settings.focusTrackerDamagePrompts.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -964,8 +966,8 @@
     });
 
     registerSetting("focusTrackerSummaryBar", {
-      name: "Focus Tracker | Actor Sheet Display",
-      hint: "Show active Focus spells at the start of the actor's Spells tab, before Spells Known.",
+      name: "MK_SHADOWDARK.settings.focusTrackerSummaryBar.name",
+      hint: "MK_SHADOWDARK.settings.focusTrackerSummaryBar.hint",
       scope: "client",
       config: true,
       type: Boolean,
@@ -974,8 +976,8 @@
     });
 
     registerSetting("focusTrackerTokenHud", {
-      name: "Focus Tracker | Token Status Icon",
-      hint: "Show the Focus icon with the token's conditions and effects while the actor maintains Focus.",
+      name: "MK_SHADOWDARK.settings.focusTrackerTokenHud.name",
+      hint: "MK_SHADOWDARK.settings.focusTrackerTokenHud.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -984,8 +986,8 @@
     });
 
     registerSetting("focusTrackerDefaultCapacity", {
-      name: "Focus Tracker | Default Focus Capacity",
-      hint: "Maximum simultaneous Focus spells unless an actor-specific capacity overrides it.",
+      name: "MK_SHADOWDARK.settings.focusTrackerDefaultCapacity.name",
+      hint: "MK_SHADOWDARK.settings.focusTrackerDefaultCapacity.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -995,8 +997,8 @@
     });
 
     registerSetting("focusTrackerDebug", {
-      name: "Focus Tracker | Debug Logging",
-      hint: "Write Focus Tracker diagnostics to the browser console.",
+      name: "MK_SHADOWDARK.settings.focusTrackerDebug.name",
+      hint: "MK_SHADOWDARK.settings.focusTrackerDebug.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1008,8 +1010,8 @@
     /* -------------------- */
 
     registerSetting("characterSheetTweaksEnabled", {
-      name: "Character Sheet | Enable Tweaks",
-      hint: "Adds MK-Shadowdark controls and styling to Shadowdark player character sheets.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksEnabled.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1018,8 +1020,8 @@
     });
 
     registerSetting("attackWeaponPropertiesEnabled", {
-      name: "Character Sheet | Weapon Properties on New Line",
-      hint: "Displays weapon properties on a separate line beneath each attack on the Abilities tab.",
+      name: "MK_SHADOWDARK.settings.attackWeaponPropertiesEnabled.name",
+      hint: "MK_SHADOWDARK.settings.attackWeaponPropertiesEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1028,8 +1030,8 @@
     });
 
     registerSetting("characterSheetTweaksSummaryBar", {
-      name: "Summary Bar | Enabled",
-      hint: "Adds an independent compact summary bar to the Shadowdark player sheet.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksSummaryBar.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksSummaryBar.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1038,7 +1040,7 @@
     });
 
     registerSetting("characterSheetTweaksBarElements", {
-      name: "Summary Bar | Elements",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksBarElements.name",
       hint: "MK_SHADOWDARK.summaryBar.elementsHint",
       scope: "world",
       config: true,
@@ -1048,22 +1050,22 @@
     });
 
     registerSetting("characterSheetTweaksRestMode", {
-      name: "Summary Bar | Rest Mode",
-      hint: "Normal restores all HP, class abilities, and spells. Grinder restores class abilities, 1d4 lost spells, and HP equal to one class hit die.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksRestMode.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksRestMode.hint",
       scope: "world",
       config: true,
       type: String,
       default: "normal",
       choices: {
-        normal: "Normal",
-        grinder: "Grinder"
+        normal: "MK_SHADOWDARK.settings.characterSheetTweaksRestMode.choices.normal",
+        grinder: "MK_SHADOWDARK.settings.characterSheetTweaksRestMode.choices.grinder"
       },
       onChange: refreshOpenActorSheets
     });
 
     registerSetting("characterSheetTweaksHighlightEquipped", {
-      name: "Quickdraw | Highlight Items",
-      hint: "Highlights Quickdraw rows in Shadowdark inventory lists. Equipped items are not highlighted unless they are also Quickdraw.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksHighlightEquipped.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksHighlightEquipped.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1072,8 +1074,8 @@
     });
 
     registerSetting("sheetStyleEditorEnabled", {
-      name: "Character Sheet | GM Style Editor",
-      hint: "Adds a GM-only Edit Style mode. While enabled, right-click a sheet element to change its font, size, weight, and padding globally.",
+      name: "MK_SHADOWDARK.settings.sheetStyleEditorEnabled.name",
+      hint: "MK_SHADOWDARK.settings.sheetStyleEditorEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1082,8 +1084,8 @@
     });
 
     registerSetting("sheetStyleEditorCss", {
-      name: "Character Sheet | Global Style CSS",
-      hint: "Editable world-level CSS for custom sheet overrides, managed visual settings, and Edit Style rules. Saving synchronizes it to all connected clients.",
+      name: "MK_SHADOWDARK.settings.sheetStyleEditorCss.name",
+      hint: "MK_SHADOWDARK.settings.sheetStyleEditorCss.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1094,8 +1096,8 @@
     });
 
     registerSetting("sheetStyleEditorTypographyMigrated", {
-      name: "Character Sheet | Typography Migration Complete",
-      hint: "Internal migration state for legacy typography settings.",
+      name: "MK_SHADOWDARK.settings.sheetStyleEditorTypographyMigrated.name",
+      hint: "MK_SHADOWDARK.settings.sheetStyleEditorTypographyMigrated.hint",
       scope: "world",
       config: false,
       type: Boolean,
@@ -1103,8 +1105,8 @@
     });
 
     registerSetting("sheetStyleEditorMkPrefixMigrated", {
-      name: "Character Sheet | MK CSS Prefix Migration Complete",
-      hint: "Internal migration state for renaming legacy module CSS identifiers to mk.",
+      name: "MK_SHADOWDARK.settings.sheetStyleEditorMkPrefixMigrated.name",
+      hint: "MK_SHADOWDARK.settings.sheetStyleEditorMkPrefixMigrated.hint",
       scope: "world",
       config: false,
       type: Boolean,
@@ -1112,8 +1114,8 @@
     });
 
     registerSetting("sheetStyleEditorCharacterSheetCssFixed", {
-      name: "Character Sheet | Fixed Base CSS Migration Complete",
-      hint: "Internal migration state for moving base character-sheet styling out of Global Style CSS.",
+      name: "MK_SHADOWDARK.settings.sheetStyleEditorCharacterSheetCssFixed.name",
+      hint: "MK_SHADOWDARK.settings.sheetStyleEditorCharacterSheetCssFixed.hint",
       scope: "world",
       config: false,
       type: Boolean,
@@ -1121,8 +1123,8 @@
     });
 
     registerSetting("characterSheetTweaksFontScale", {
-      name: "Summary Bar | Font Scale",
-      hint: "Adjusts the Summary Bar font size.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksFontScale.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksFontScale.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1136,8 +1138,8 @@
     });
 
     registerSetting("characterSheetTweaksBarValueFontSize", {
-      name: "Summary Bar | Value Font Size",
-      hint: "Font size in pixels for the value line inside each Summary Bar element.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksBarValueFontSize.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksBarValueFontSize.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1151,8 +1153,8 @@
     });
 
     registerSetting("characterSheetTweaksBarButtonRadius", {
-      name: "Summary Bar | Button Radius",
-      hint: "Corner radius in pixels for each bar element. Use 0 for square, 6-12 for rounded boxes, or 999 for pill/circle style.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksBarButtonRadius.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksBarButtonRadius.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1166,8 +1168,8 @@
     });
 
     registerSetting("characterSheetTweaksBarButtonScale", {
-      name: "Summary Bar | Button Scale",
-      hint: "Scales only the pushable buttons in the floating bar, such as Luck and ability checks.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksBarButtonScale.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksBarButtonScale.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1181,8 +1183,8 @@
     });
 
     registerSetting("summaryBarDebug", {
-      name: "Summary Bar | Debug Mode",
-      hint: "Logs Summary Bar diagnostics to the browser console.",
+      name: "MK_SHADOWDARK.settings.summaryBarDebug.name",
+      hint: "MK_SHADOWDARK.settings.summaryBarDebug.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1190,8 +1192,8 @@
     });
 
     registerSetting("characterSheetTweaksHeaderBackgroundImage", {
-      name: "Character Sheet | Header Background Image",
-      hint: "Sets the header image for player character and Boat sheets through a managed rule in Global Style CSS. File picker paths under images/ use the Foundry host root; bare filenames use modules/mk-shadowdark/assets/.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksHeaderBackgroundImage.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksHeaderBackgroundImage.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1204,8 +1206,8 @@
     });
 
     registerSetting("characterSheetTweaksBustPortrait", {
-      name: "Character Sheet | Bust Portrait",
-      hint: "Zooms the left player portrait and crops it toward the upper body.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksBustPortrait.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksBustPortrait.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1214,8 +1216,8 @@
     });
 
     registerSetting("characterSheetTweaksDebug", {
-      name: "Character Sheet | Debug Mode",
-      hint: "Logs Character Sheet Tweaks debug information to the browser console.",
+      name: "MK_SHADOWDARK.settings.characterSheetTweaksDebug.name",
+      hint: "MK_SHADOWDARK.settings.characterSheetTweaksDebug.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1227,8 +1229,8 @@
     /* -------------------- */
 
     registerSetting("equipmentHandsEnabled", {
-      name: "Equipment Hands | Enabled",
-      hint: "Checks equipped weapons, shields, and hand-occupying items against available hand slots.",
+      name: "MK_SHADOWDARK.settings.equipmentHandsEnabled.name",
+      hint: "MK_SHADOWDARK.settings.equipmentHandsEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1236,21 +1238,21 @@
     });
 
     registerSetting("equipmentHandsMode", {
-      name: "Equipment Hands | Mode",
-      hint: "Warn only allows the equip action but shows a warning. Block invalid equipment prevents illegal hand combinations.",
+      name: "MK_SHADOWDARK.settings.equipmentHandsMode.name",
+      hint: "MK_SHADOWDARK.settings.equipmentHandsMode.hint",
       scope: "world",
       config: true,
       type: String,
       default: "warn",
       choices: {
-        warn: "Warn only",
-        block: "Block invalid equipment"
+        warn: "MK_SHADOWDARK.settings.equipmentHandsMode.choices.warn",
+        block: "MK_SHADOWDARK.settings.equipmentHandsMode.choices.block"
       }
     });
 
     registerSetting("equipmentHandsMaxHands", {
-      name: "Equipment Hands | Hand Slots",
-      hint: "How many hands a character can use. Default 2.",
+      name: "MK_SHADOWDARK.settings.equipmentHandsMaxHands.name",
+      hint: "MK_SHADOWDARK.settings.equipmentHandsMaxHands.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1263,8 +1265,8 @@
     });
 
     registerSetting("equipmentHandsAllowDualWield", {
-      name: "Equipment Hands | Allow Dual Wielding",
-      hint: "If enabled, two one-handed weapons are allowed as long as total hand slots are not exceeded.",
+      name: "MK_SHADOWDARK.settings.equipmentHandsAllowDualWield.name",
+      hint: "MK_SHADOWDARK.settings.equipmentHandsAllowDualWield.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1272,8 +1274,8 @@
     });
 
     registerSetting("equipmentHandsIgnoreStashed", {
-      name: "Equipment Hands | Ignore Stashed Items",
-      hint: "If enabled, stashed items do not occupy hands even if marked equipped.",
+      name: "MK_SHADOWDARK.settings.equipmentHandsIgnoreStashed.name",
+      hint: "MK_SHADOWDARK.settings.equipmentHandsIgnoreStashed.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1281,8 +1283,8 @@
     });
 
     registerSetting("equipmentHandsDebug", {
-      name: "Equipment Hands | Debug Mode",
-      hint: "Logs Equipment Hands debug information to the browser console.",
+      name: "MK_SHADOWDARK.settings.equipmentHandsDebug.name",
+      hint: "MK_SHADOWDARK.settings.equipmentHandsDebug.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1294,8 +1296,8 @@
     /* -------------------- */
 
     registerSetting("tokenEquipmentEnabled", {
-      name: "Token Equipment Display | Enabled",
-      hint: "Shows held items and optional Quickdraw items around player tokens.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentEnabled.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1304,37 +1306,37 @@
     });
 
     registerSetting("tokenEquipmentVisibility", {
-      name: "Token Equipment Display | Visibility",
-      hint: "Choose who can see token equipment icons. Owner visibility also includes GMs.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentVisibility.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentVisibility.hint",
       scope: "world",
       config: true,
       type: String,
       default: "everyone",
       choices: {
-        everyone: "Everyone",
-        owner: "Actor owners and GMs",
-        gm: "GMs only"
+        everyone: "MK_SHADOWDARK.settings.tokenEquipmentVisibility.choices.everyone",
+        owner: "MK_SHADOWDARK.settings.tokenEquipmentVisibility.choices.owner",
+        gm: "MK_SHADOWDARK.settings.tokenEquipmentVisibility.choices.gm"
       },
       onChange: refreshTokenEquipmentUi
     });
 
     registerSetting("tokenEquipmentClickAction", {
-      name: "Token Equipment Display | Click Action",
-      hint: "Open the item sheet, use or roll the item using Shadowdark rules, or make icons display-only. Hold Shift while using an item to skip supported prompts.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentClickAction.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentClickAction.hint",
       scope: "world",
       config: true,
       type: String,
       default: "open",
       choices: {
-        open: "Open item sheet",
-        use: "Use or roll item",
-        none: "No left-click action"
+        open: "MK_SHADOWDARK.settings.tokenEquipmentClickAction.choices.open",
+        use: "MK_SHADOWDARK.settings.tokenEquipmentClickAction.choices.use",
+        none: "MK_SHADOWDARK.settings.tokenEquipmentClickAction.choices.none"
       }
     });
 
     registerSetting("tokenEquipmentShowQuickdraw", {
-      name: "Token Equipment Display | Show Quickdraw Items",
-      hint: "Shows carried Quickdraw items as a smaller row. Held and stashed items are omitted from this row.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentShowQuickdraw.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentShowQuickdraw.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1343,8 +1345,8 @@
     });
 
     registerSetting("tokenEquipmentBorderEnabled", {
-      name: "Token Equipment Display | Show Icon Frames",
-      hint: "Draws a dark frame and colored border around held and Quickdraw icons. Disable this to show the item artwork without frame padding.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentBorderEnabled.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentBorderEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1353,8 +1355,8 @@
     });
 
     registerSetting("tokenEquipmentBorderWidth", {
-      name: "Token Equipment Display | Border Thickness",
-      hint: "Border thickness as a fraction of the icon size.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentBorderWidth.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentBorderWidth.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1368,8 +1370,8 @@
     });
 
     registerSetting("tokenEquipmentHeldBorderColor", {
-      name: "Token Equipment Display | Held Border Color",
-      hint: "Border color used for equipped hand-item icons.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentHeldBorderColor.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentHeldBorderColor.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1378,8 +1380,8 @@
     });
 
     registerSetting("tokenEquipmentQuickdrawBorderColor", {
-      name: "Token Equipment Display | Quickdraw Border Color",
-      hint: "Border color used for smaller Quickdraw icons.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawBorderColor.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawBorderColor.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1388,8 +1390,8 @@
     });
 
     registerSetting("tokenEquipmentHeldScale", {
-      name: "Token Equipment Display | Held Icon Size",
-      hint: "Held icon size as a fraction of one grid space.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentHeldScale.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentHeldScale.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1403,8 +1405,8 @@
     });
 
     registerSetting("tokenEquipmentHeldOpacity", {
-      name: "Token Equipment Display | Held Icon Opacity",
-      hint: "Controls the transparency of held item artwork and its optional frame.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentHeldOpacity.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentHeldOpacity.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1418,23 +1420,23 @@
     });
 
     registerSetting("tokenEquipmentHeldAnchor", {
-      name: "Token Equipment Display | One-Handed Vertical Anchor",
-      hint: "Places left- and right-hand icons near the top, middle, or bottom of the token sides.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentHeldAnchor.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentHeldAnchor.hint",
       scope: "world",
       config: true,
       type: String,
       default: "center",
       choices: {
-        top: "Top",
-        center: "Middle",
-        bottom: "Bottom"
+        top: "MK_SHADOWDARK.settings.tokenEquipmentHeldAnchor.choices.top",
+        center: "MK_SHADOWDARK.settings.tokenEquipmentHeldAnchor.choices.center",
+        bottom: "MK_SHADOWDARK.settings.tokenEquipmentHeldAnchor.choices.bottom"
       },
       onChange: refreshTokenEquipmentUi
     });
 
     registerSetting("tokenEquipmentHeldOffsetX", {
-      name: "Token Equipment Display | Held Horizontal Offset",
-      hint: "Moves all held icons horizontally in grid-space units.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentHeldOffsetX.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentHeldOffsetX.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1448,8 +1450,8 @@
     });
 
     registerSetting("tokenEquipmentHeldOffsetY", {
-      name: "Token Equipment Display | Held Vertical Offset",
-      hint: "Moves all held icons vertically in grid-space units.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentHeldOffsetY.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentHeldOffsetY.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1463,8 +1465,8 @@
     });
 
     registerSetting("tokenEquipmentQuickdrawScale", {
-      name: "Token Equipment Display | Quickdraw Icon Size",
-      hint: "Quickdraw icon size as a fraction of one grid space.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawScale.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawScale.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1478,8 +1480,8 @@
     });
 
     registerSetting("tokenEquipmentQuickdrawOpacity", {
-      name: "Token Equipment Display | Quickdraw Icon Opacity",
-      hint: "Controls the transparency of Quickdraw item artwork and its optional frame.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawOpacity.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawOpacity.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1493,8 +1495,8 @@
     });
 
     registerSetting("tokenEquipmentQuickdrawPadding", {
-      name: "Token Equipment Display | Quickdraw Icon Padding",
-      hint: "Adds space between neighboring Quickdraw icons as a fraction of the icon size.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawPadding.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawPadding.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1508,24 +1510,24 @@
     });
 
     registerSetting("tokenEquipmentQuickdrawAnchor", {
-      name: "Token Equipment Display | Quickdraw Anchor",
-      hint: "Anchors the Quickdraw row above, below, to the left, or to the right of the token.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawAnchor.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawAnchor.hint",
       scope: "world",
       config: true,
       type: String,
       default: "bottom",
       choices: {
-        top: "Above token",
-        bottom: "Below token",
-        left: "Left of token",
-        right: "Right of token"
+        top: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawAnchor.choices.top",
+        bottom: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawAnchor.choices.bottom",
+        left: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawAnchor.choices.left",
+        right: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawAnchor.choices.right"
       },
       onChange: refreshTokenEquipmentUi
     });
 
     registerSetting("tokenEquipmentQuickdrawOffsetX", {
-      name: "Token Equipment Display | Quickdraw Horizontal Offset",
-      hint: "Moves the Quickdraw row horizontally in grid-space units.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawOffsetX.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawOffsetX.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1539,8 +1541,8 @@
     });
 
     registerSetting("tokenEquipmentQuickdrawOffsetY", {
-      name: "Token Equipment Display | Quickdraw Vertical Offset",
-      hint: "Moves the Quickdraw row vertically in grid-space units.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawOffsetY.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentQuickdrawOffsetY.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1554,8 +1556,8 @@
     });
 
     registerSetting("tokenEquipmentDebug", {
-      name: "Token Equipment Display | Debug Mode",
-      hint: "Logs token equipment rendering and refresh details to the browser console.",
+      name: "MK_SHADOWDARK.settings.tokenEquipmentDebug.name",
+      hint: "MK_SHADOWDARK.settings.tokenEquipmentDebug.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1567,8 +1569,8 @@
     /* -------------------- */
 
     registerSetting("enableGroupActors", {
-      name: "Enable Group Actors",
-      hint: "Adds a MK-Shadowdark group actor sheet for party members, hirelings and mounts, group inventory, and travel and camping task assignments.",
+      name: "MK_SHADOWDARK.settings.enableGroupActors.name",
+      hint: "MK_SHADOWDARK.settings.enableGroupActors.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1576,8 +1578,8 @@
     });
 
     registerSetting("groupEncountersEnabled", {
-      name: "Group Encounters | Enabled",
-      hint: "Enables Group Encounter chat cards, staging, and encounter service/API behavior independently of the Group Sheet.",
+      name: "MK_SHADOWDARK.settings.groupEncountersEnabled.name",
+      hint: "MK_SHADOWDARK.settings.groupEncountersEnabled.hint",
       scope: "world",
       config: true,
       type: Boolean,
@@ -1601,8 +1603,8 @@
     }
 
     registerSetting("groupSheetAssignedTokenSize", {
-      name: "Group Sheet | Assigned Token Size",
-      hint: "Pixel size for assigned member portrait tokens in Travel and Camping task cards.",
+      name: "MK_SHADOWDARK.settings.groupSheetAssignedTokenSize.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetAssignedTokenSize.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1616,8 +1618,8 @@
     });
 
     registerSetting("groupSheetMemberPortraitSize", {
-      name: "Group Sheet | Member Portrait Size",
-      hint: "Minimum portrait width and height for character cards in the Group Sheet Members tab.",
+      name: "MK_SHADOWDARK.settings.groupSheetMemberPortraitSize.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetMemberPortraitSize.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1631,8 +1633,8 @@
     });
 
     registerSetting("groupSheetActivityColumns", {
-      name: "Group Sheet | Activity Cards per Row",
-      hint: "Number of activity cards shown per row in the Travel and Camping tabs. Default 4.",
+      name: "MK_SHADOWDARK.settings.groupSheetActivityColumns.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetActivityColumns.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1646,8 +1648,8 @@
     });
 
     registerSetting("groupSheetCampingFoodKeywords", {
-      name: "Group Sheet | Camping Food Keywords",
-      hint: "Comma-separated item name keywords counted as food or rations in the Camping campfire summary.",
+      name: "MK_SHADOWDARK.settings.groupSheetCampingFoodKeywords.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetCampingFoodKeywords.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1656,8 +1658,8 @@
     });
 
     registerSetting("groupSheetCampingTorchKeywords", {
-      name: "Group Sheet | Camping Torch Keywords",
-      hint: "Comma-separated item name keywords counted as torches in the Camping campfire summary.",
+      name: "MK_SHADOWDARK.settings.groupSheetCampingTorchKeywords.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetCampingTorchKeywords.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1666,8 +1668,8 @@
     });
 
     registerSetting("groupSheetTabBackgroundTraveling", {
-      name: "Group Sheet | Traveling Tab Background",
-      hint: "Optional image displayed behind the Traveling tab.",
+      name: "MK_SHADOWDARK.settings.groupSheetTabBackgroundTraveling.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetTabBackgroundTraveling.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1677,8 +1679,8 @@
     });
 
     registerSetting("groupSheetTabBackgroundCamping", {
-      name: "Group Sheet | Camping Tab Background",
-      hint: "Optional image displayed behind the Camping tab.",
+      name: "MK_SHADOWDARK.settings.groupSheetTabBackgroundCamping.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetTabBackgroundCamping.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1688,8 +1690,8 @@
     });
 
     registerSetting("groupSheetTabBackgroundInventory", {
-      name: "Group Sheet | Inventory Tab Background",
-      hint: "Optional image displayed behind the Inventory tab.",
+      name: "MK_SHADOWDARK.settings.groupSheetTabBackgroundInventory.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetTabBackgroundInventory.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1699,8 +1701,8 @@
     });
 
     registerSetting("groupSheetTabBackgroundHirelings", {
-      name: "Group Sheet | Hirelings Tab Background",
-      hint: "Optional image displayed behind the Hirelings tab.",
+      name: "MK_SHADOWDARK.settings.groupSheetTabBackgroundHirelings.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetTabBackgroundHirelings.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1710,8 +1712,8 @@
     });
 
     registerSetting("groupSheetTabBackgroundMounts", {
-      name: "Group Sheet | Mounts Tab Background",
-      hint: "Optional image displayed behind the Mounts tab.",
+      name: "MK_SHADOWDARK.settings.groupSheetTabBackgroundMounts.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetTabBackgroundMounts.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1721,8 +1723,8 @@
     });
 
     registerSetting("groupSheetTravelProgressDurationMs", {
-      name: "Group Sheet | Travelling Progress Duration (ms)",
-      hint: "Total Travelling splash progress duration after every traveller has rolled. Results reveal as the bar reaches Pathfind, March, Lookout, and Scavenge.",
+      name: "MK_SHADOWDARK.settings.groupSheetTravelProgressDurationMs.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetTravelProgressDurationMs.hint",
       scope: "world",
       config: true,
       type: Number,
@@ -1735,8 +1737,8 @@
     });
 
     registerSetting("groupSheetWeatherTemperatureTable", {
-      name: "Group Sheet | Weather Temperature Table",
-      hint: "Rollable Table used for the Temperature result when the Group Sheet Weather button is pressed.",
+      name: "MK_SHADOWDARK.settings.groupSheetWeatherTemperatureTable.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetWeatherTemperatureTable.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1745,8 +1747,8 @@
     });
 
     registerSetting("groupSheetWeatherWindSpeedTable", {
-      name: "Group Sheet | Weather Wind Speed Table",
-      hint: "Rollable Table used for the Wind Speed result when the Group Sheet Weather button is pressed.",
+      name: "MK_SHADOWDARK.settings.groupSheetWeatherWindSpeedTable.name",
+      hint: "MK_SHADOWDARK.settings.groupSheetWeatherWindSpeedTable.hint",
       scope: "world",
       config: true,
       type: String,
@@ -1755,5 +1757,7 @@
     });
 
     registerFeatureMenus();
+    const supportReport = getSupportReportMenuDefinition();
+    if (supportReport) game.settings.registerMenu(MODULE_ID, "supportReport", supportReport);
   });
 })();

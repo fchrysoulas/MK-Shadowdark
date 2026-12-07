@@ -1,5 +1,6 @@
 import { MODULE_ID } from "./constants.js";
 import { isGroupActor } from "./actors.js";
+import { isPrimaryActiveGm } from "./users.js";
 
 const GROUP_ASSIGNMENTS_CHANGED_HOOK = "mkShadowdarkGroupAssignmentsChanged";
 const GROUP_ASSIGNMENTS_UPDATE_PATH = `flags.${MODULE_ID}.group.assignments`;
@@ -171,7 +172,7 @@ async function ensureGroupAssignments(actor, {
   emit = false,
   reason = "normalize",
 } = {}) {
-  if (!actor?.update || !isGroupActor(actor) || !user?.isGM) return false;
+  if (!actor?.update || !isGroupActor(actor) || !isPrimaryActiveGm(user)) return false;
 
   const stored = readStoredAssignments(actor);
   const normalized = getGroupAssignments(actor);

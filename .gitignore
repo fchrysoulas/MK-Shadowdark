@@ -27,5 +27,8 @@ Backups/
 
 # Agents & release
 .agents
-tools/
+tools/*
+!tools/check-syntax.mjs
+!tools/runtime-package.mjs
+!tools/package.mjs
 release.ps1

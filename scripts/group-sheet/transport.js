@@ -49,7 +49,7 @@ async function handleTravelPlayerRollSocketRequest(data) {
   const groupActor = await resolveActorFromUuid(data?.groupActorUuid);
 
   if (!requestingUser || !isGroupActor(groupActor)) return;
-  await applyTravelPlayerRollResult(groupActor, data, requestingUser);
+  return applyTravelPlayerRollResult(groupActor, data, requestingUser);
 }
 
 function registerGroupSheetSocket() {
@@ -87,30 +87,26 @@ function registerGroupSheetSocket() {
   return true;
 }
 
-function handleTravelPromptChatMessage(message) {
+async function handleTravelPromptChatMessage(message) {
   try {
     if (!isGroupSheetEnabled()) return;
     handleTravelRollChatMessage(message);
 
     const data = message?.getFlag?.(MODULE_ID, GROUP_SHEET_CHAT_FLAG_TRAVEL_PROMPT);
-    if (!data?.action) return;
-
-    if (message.id) {
-      if (travelPromptChatMessagesSeen.has(message.id)) return;
-      travelPromptChatMessagesSeen.add(message.id);
-    }
+    if (!data || (message.id && travelPromptChatMessagesSeen.has(message.id))) return;
 
     if (data.action === GROUP_SHEET_SOCKET_PLAYER_TRAVEL_ROLL) {
-      handleTravelPlayerRollSocketRequest(data).catch(error => {
-        console.error(`${MODULE_ID} | ${SUBMODULE} | Travel player roll chat fallback error`, error);
-      });
+      if (!message.author?.id || message.author.id !== data.userId) return;
+      // Socket and chat deliveries share a serialized assignment check. Only
+      // a roll that passed that check belongs in the chat-message cache.
+      const applied = await handleTravelPlayerRollSocketRequest(data);
+      if (applied && message.id) travelPromptChatMessagesSeen.add(message.id);
       return;
     }
 
-    // Only a GM may broadcast prompt state. Player-authored chat flags are
-    // accepted solely as validated roll requests above.
+    if (data.action !== GROUP_SHEET_SOCKET_PROMPT_TRAVEL && data.action !== GROUP_SHEET_SOCKET_UPDATE_TRAVEL) return;
     if (!message.author?.isGM) return;
-
+    if (message.id) travelPromptChatMessagesSeen.add(message.id);
     handleTravelPromptTransport(data);
   } catch (error) {
     console.error(`${MODULE_ID} | ${SUBMODULE} | Travel prompt chat flag error`, error);

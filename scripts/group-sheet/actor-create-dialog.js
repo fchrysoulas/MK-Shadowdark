@@ -1,7 +1,6 @@
 import { BASTION_ACTOR_TYPE } from "../bastion-sheet/constants.js";
 import { createBastionActor } from "../bastion-sheet/sheet.js";
 import { BOAT_ACTOR_TYPE, boatLabel } from "../boat-sheet/constants.js";
-import { createBoatActor } from "../boat-sheet/sheet.js";
 import { createGroupActor } from "./sheet.js";
 import { getSettingValue } from "./group-settings.js";
 const GROUP_ACTOR_DIALOG_TYPE = "Group";
@@ -181,6 +180,7 @@ async function handleActorCreateDialog(actorClass, data, html) {
   }
 
   if (actorType === BOAT_ACTOR_TYPE) {
+    const { createBoatActor } = await import("../boat-sheet/sheet.js");
     return createBoatActor({ name: actorName, folder: formData.folder || getFolderId(data.folder) });
   }
 

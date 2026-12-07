@@ -3,22 +3,18 @@ import {
   MODULE_ID,
 } from "./constants.js";
 import { registerBastionDataModel } from "./data-model.js";
-import { createBastionActor, MKBastionSheet } from "./sheet.js";
+import { createBastionActor, getBastionSheetClass } from "./sheet.js";
 
 let bastionSheetRegistered = false;
 
 function registerBastionSheet() {
   if (bastionSheetRegistered) return true;
 
-  if (!registerBastionDataModel()) {
-    console.error(`${MODULE_ID} | Bastion Sheet | Actor data model registry is unavailable.`);
-    return false;
-  }
-
+  const game = globalThis.game;
+  const CONFIG = globalThis.CONFIG;
   const ActorsCollection = globalThis.foundry?.documents?.collections?.Actors;
-  if (!ActorsCollection?.registerSheet) {
-    throw new Error(`${MODULE_ID} | Bastion Sheet | Foundry Actor sheet registration API is unavailable.`);
-  }
+  const MKBastionSheet = getBastionSheetClass();
+  if (!game || !MKBastionSheet || typeof ActorsCollection?.registerSheet !== "function" || !registerBastionDataModel()) return false;
 
   CONFIG.Actor.typeLabels ??= {};
   CONFIG.Actor.typeLabels[BASTION_ACTOR_TYPE] ??= "Bastion";

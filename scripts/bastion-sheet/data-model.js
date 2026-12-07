@@ -1,6 +1,6 @@
 import { BASTION_ACTOR_TYPE } from "./constants.js";
 
-class BastionDataModel extends foundry.abstract.TypeDataModel {
+const defineBastionDataModel = TypeDataModel => class BastionDataModel extends TypeDataModel {
   static defineSchema() {
     const fields = foundry.data.fields;
 
@@ -23,11 +23,19 @@ class BastionDataModel extends foundry.abstract.TypeDataModel {
       notes: new fields.HTMLField(),
     };
   }
+};
+
+let BastionDataModel;
+function getBastionDataModel() {
+  const base = globalThis.foundry?.abstract?.TypeDataModel;
+  if (typeof base === "function") BastionDataModel ??= defineBastionDataModel(base);
+  return BastionDataModel;
 }
+getBastionDataModel();
 
 function registerBastionDataModel() {
   const dataModels = globalThis.CONFIG?.Actor?.dataModels;
-  if (!dataModels) return false;
+  if (!dataModels || !getBastionDataModel()) return false;
 
   dataModels[BASTION_ACTOR_TYPE] = BastionDataModel;
   return true;

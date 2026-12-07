@@ -19,7 +19,8 @@ import {
 } from "./chat.js";
 
 function exposeApi() {
-  const module = game.modules?.get(MODULE_ID);
+  const game = globalThis.game;
+  const module = game?.modules?.get?.(MODULE_ID);
   if (!module) return null;
 
   module.api ??= {};
@@ -55,11 +56,11 @@ function exposeApi() {
 // Keep legacy Group encounter chat-card behavior and the headless API available
 // for existing records and integrations. New encounter rolls are initiated
 // manually from the GM Screen Encounter Zone workspace.
-Hooks.on("renderChatMessage", (app, html) => {
+globalThis.Hooks?.on?.("renderChatMessage", (app, html) => {
   if (isGroupEncountersEnabled()) bindEncounterCard(app, html);
 });
 
-Hooks.once("ready", () => {
+globalThis.Hooks?.once?.("ready", () => {
   exposeApi();
   log(isGroupEncountersEnabled()
     ? "Ready (Group encounter services)."

@@ -515,6 +515,6 @@ function onRenderGroupSheet(app, html) {
   applyDashboardLayout(app, html);
 }
 
-Hooks.on("renderActorSheet", onRenderGroupSheet);
-Hooks.on("renderMKGroupSheet", onRenderGroupSheet);
-Hooks.on("renderSDXGroupSheet", onRenderGroupSheet);
+globalThis.Hooks?.on?.("renderActorSheet", onRenderGroupSheet);
+globalThis.Hooks?.on?.("renderMKGroupSheet", onRenderGroupSheet);
+globalThis.Hooks?.on?.("renderSDXGroupSheet", onRenderGroupSheet);

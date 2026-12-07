@@ -31,10 +31,12 @@ export {
 } from "./member-status.js";
 export { registerGroupSheet };
 
-Hooks.once("init", () => {
+globalThis.Hooks?.once?.("init", () => {
   if (getSettingValue("enableGroupActors", true) === false) return;
 
-  registerGroupSheet();
+  if (!registerGroupSheet()) {
+    globalThis.Hooks?.once?.("ready", () => { registerGroupSheet(); });
+  }
   registerGroupProcedureService();
   registerGroupAssignmentsService();
 });

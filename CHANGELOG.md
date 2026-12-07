@@ -26,6 +26,11 @@
 - Stubborn Bleed lasts 1d4 rounds and deals a fresh 1d4 native HP loss each completed round, including its last. Persisted claims and active-GM authority prevent duplicate damage. Bell Rung lasts 1d4 rounds without an additional blanket disadvantage; Sand Everywhere supplies temporary blindness for 1d4 rounds without removing other blindness sources.
 - New roll probabilities are 40% harmless scar, 44% non-permanent injury or gear damage, 15% permanent injury, and 1% instant death. Condition probabilities are 40% OK, 40% Wounded, 19% Critical, and 1% Destroyed.
 
+### Fixed
+
+- Travelling chat fallback now retains only authorized prompt updates and accepted rolls, so ignored chat messages cannot evict recent updates from duplicate detection.
+- The Group Sheet can load before Foundry exposes its sheet and data-model classes. It retries incomplete registration at ready and uses the native classes when available.
+
 ## 1.9.36
 
 ### Added

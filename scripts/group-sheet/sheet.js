@@ -82,8 +82,9 @@ const GROUP_HELP_SECTIONS = new Set([
   "hirelings", "warbands", "mounts", "boats", "bastions", "active-torches",
 ]);
 
-const ActorSheetBase = globalThis.foundry?.appv1?.sheets?.ActorSheet;
-const TextEditorImplementation = globalThis.foundry?.applications?.ux?.TextEditor?.implementation;
+function getDragEventData(event) {
+  return globalThis.foundry?.applications?.ux?.TextEditor?.implementation?.getDragEventData?.(event);
+}
 
 async function createGroupActor({ name = "New Group", folder = null } = {}) {
   if (getSettingValue("enableGroupActors", true) === false) return null;
@@ -137,7 +138,7 @@ async function createGroupActor({ name = "New Group", folder = null } = {}) {
   return actor;
 }
 
-class MKGroupSheet extends ActorSheetBase {
+const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheetBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["shadowdark", "sheet", "actor", "mk-group-sheet-window"],
@@ -518,7 +519,7 @@ class MKGroupSheet extends ActorSheetBase {
       panel?.addEventListener("drop", async event => {
         event.preventDefault();
         event.stopPropagation();
-        const data = TextEditorImplementation.getDragEventData(event);
+        const data = getDragEventData(event);
         if (data?.type === "Item" && !isGroupInventoryTransferData(data) && !isVaultTransferData(data))
           await this._addItemToGroup(await resolveItemFromDropData(data));
       });
@@ -695,7 +696,7 @@ class MKGroupSheet extends ActorSheetBase {
 
     const boatAssignmentTarget = event.target?.closest?.("[data-boat-assignment-kind]");
     const member = boatAssignmentTarget && draggedPartyMember(event);
-    const data = member || TextEditorImplementation.getDragEventData(event);
+    const data = member || getDragEventData(event);
     if (!data) return false;
     if (isGroupInventoryTransferData(data)) return false;
 
@@ -1994,8 +1995,18 @@ class MKGroupSheet extends ActorSheetBase {
     ui.notifications.info("Party treasure divided.");
   }
 
+};
+
+let MKGroupSheet;
+function getGroupSheetClass() {
+  const base = globalThis.foundry?.appv1?.sheets?.ActorSheet;
+  if (typeof base === "function") MKGroupSheet ??= defineGroupSheet(base);
+  return MKGroupSheet;
 }
+getGroupSheetClass();
+
 export {
   createGroupActor,
+  getGroupSheetClass,
   MKGroupSheet,
 };

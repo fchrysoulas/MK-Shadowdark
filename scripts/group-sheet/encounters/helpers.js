@@ -17,7 +17,7 @@ export {
 } from "../../libs/environment-context.js";
 
 export function moduleVersion() {
-  const module = game.modules?.get(MODULE_ID);
+  const module = globalThis.game?.modules?.get?.(MODULE_ID);
   return module?.version ?? module?.data?.version ?? "unknown";
 }
 

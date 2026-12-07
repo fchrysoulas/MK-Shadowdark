@@ -1,18 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TravelMessageCache, queueTravelMutation } from "../scripts/group-sheet/state.js";
+import { TravelMessageCache, queueTravelMutation, travelPromptChatMessagesSeen } from "../scripts/group-sheet/state.js";
 import { ensureGroupAssignments, setMarchingOrder } from "../scripts/group-sheet/assignments.js";
 import { ensureGroupProcedureState, setGroupProcedureState } from "../scripts/group-sheet/procedure.js";
 
-globalThis.foundry = { appv1: { sheets: { ActorSheet: class {} } }, abstract: { TypeDataModel: class {} },
-  utils: { deepClone: structuredClone } };
-const { handleTravelAssignmentSocketRequest } = await import("../scripts/group-sheet/transport.js");
+// Import the public entry before Foundry supplies application or document classes.
+const groupEntry = await import("../scripts/group-sheet/group-sheet.js");
+const { handleTravelAssignmentSocketRequest, handleTravelPromptChatMessage } = await import("../scripts/group-sheet/transport.js");
 const { registerGroupSheet } = await import("../scripts/group-sheet/registration.js");
 const { buildActorCreateDialogContent, getDefaultActorName } = await import("../scripts/group-sheet/actor-create-dialog.js");
 
 function fixture(t) {
-  const previous = Object.fromEntries(["game", "ui", "Hooks", "CONFIG", "Actor", "Dialog", "fromUuid"]
+  const previous = Object.fromEntries(["game", "ui", "Hooks", "CONFIG", "Actor", "Dialog", "foundry", "fromUuid"]
     .map(key => [key, globalThis[key]]));
   t.after(() => Object.assign(globalThis, previous));
   const gm = { id: "a", isGM: true, active: true };
@@ -22,6 +22,7 @@ function fixture(t) {
   users[Symbol.iterator] = function* () { yield* this.values(); };
   globalThis.game = { user: gm, users, settings: { settings: new Map() }, actors: [], socket: { on() {} } };
   globalThis.ui = { notifications: { warn() {} } };
+  globalThis.foundry = { utils: { deepClone: structuredClone } };
   globalThis.Hooks = { callAll() {} };
   let state = { members: ["Actor.member"], activeMembers: ["Actor.member"] };
   const writes = [];
@@ -104,6 +105,54 @@ test("transport deduplication retains recent IDs and bounds long-running worlds"
   assert.equal(cache.size, 3);
 });
 
+test("rejected chat traffic cannot evict recent authorized travel updates", async t => {
+  const { gm, player, request } = fixture(t);
+  let updates = 0;
+  const previousDocument = globalThis.document;
+  globalThis.document = { getElementById() { updates++; return null; } };
+  t.after(() => {
+    globalThis.document = previousDocument;
+    travelPromptChatMessagesSeen.clear();
+  });
+  const deliver = (id, author, data) => handleTravelPromptChatMessage({ id, author, getFlag: () => data });
+  const update = { action: "updateTravelRolls", payload: { promptId: "journey" } };
+  await deliver("keep", gm, update);
+  for (let i = 0; i <= 1000; i++) {
+    await deliver(`unknown-${i}`, gm, { action: "unknown" });
+    await deliver(`restricted-${i}`, player, update);
+  }
+  await deliver("wrong-author", player, { ...request, action: "playerTravelRoll", userId: gm.id });
+  await deliver("inactive-prompt", player, { ...request, action: "playerTravelRoll" });
+  await deliver("keep", gm, update);
+  assert.equal(updates, 1);
+  assert.equal(travelPromptChatMessagesSeen.size, 1);
+  assert.ok(travelPromptChatMessagesSeen.has("keep"));
+});
+
+test("the chat fallback counts the author's assigned roll once across concurrent deliveries", async t => {
+  const { gm, player, request, state, writes } = fixture(t);
+  state().members.push("Actor.second");
+  state().activeMembers.push("Actor.second");
+  state().travel = { prompt: { id: "journey", active: true } };
+  game.socket.emit = () => {};
+  const previous = { document: globalThis.document, ChatMessage: globalThis.ChatMessage };
+  globalThis.document = { getElementById: () => null };
+  globalThis.ChatMessage = { getSpeaker: () => ({}), create: async () => null };
+  t.mock.method(globalThis, "setTimeout", () => 0);
+  t.after(() => { Object.assign(globalThis, previous); travelPromptChatMessagesSeen.clear(); });
+  const deliver = userId => handleTravelPromptChatMessage({
+    id: "roll", author: player,
+    getFlag: () => ({ ...request, action: "playerTravelRoll", promptId: "journey", userId, successCount: 1 }),
+  });
+  await deliver(gm.id);
+  assert.equal(writes.length, 0);
+  assert.equal(travelPromptChatMessagesSeen.has("roll"), false);
+  await Promise.all([deliver(player.id), deliver(player.id)]);
+  assert.equal(writes.length, 1);
+  assert.equal(state().travel.prompt.results.lookout.successes, 1);
+  assert.ok(travelPromptChatMessagesSeen.has("roll"));
+});
+
 test("automatic normalization honors Foundry's elected active GM before the deterministic fallback", async t => {
   const f = fixture(t);
   game.users.activeGM = f.second;
@@ -129,6 +178,8 @@ test("actor creation uses module translations with escaped labels and readable f
 });
 
 test("registration safely defers absent APIs and retries a partial failure without duplicate stages", t => {
+  assert.equal(groupEntry.registerGroupSheet(), false);
+  assert.equal(groupEntry.MKGroupSheet, undefined);
   fixture(t);
   assert.equal(registerGroupSheet(), false);
   const hooks = new Map();
@@ -145,10 +196,18 @@ test("registration safely defers absent APIs and retries a partial failure witho
     hooks.set(name, [...(hooks.get(name) ?? []), callback]);
   };
   Hooks.once = Hooks.on;
+  assert.equal(registerGroupSheet(), false);
+  foundry.appv1 = { sheets: { ActorSheet: class NativeActorSheet {} } };
+  assert.equal(registerGroupSheet(), false);
+  assert.deepEqual(sheets, []);
+  foundry.abstract = { TypeDataModel: class NativeDataModel {} };
   assert.throws(() => registerGroupSheet(), /transient hook failure/);
   assert.equal(registerGroupSheet(), true);
   assert.equal(registerGroupSheet(), true);
   assert.equal(sheets.length, 2);
+  assert.equal(groupEntry.MKGroupSheet, sheets[1][1]);
+  for (const [, Sheet] of sheets) assert.ok(Sheet.prototype instanceof foundry.appv1.sheets.ActorSheet);
+  assert.ok(CONFIG.Actor.dataModels["mk-shadowdark.bastion"].prototype instanceof foundry.abstract.TypeDataModel);
   assert.equal(socketCount, 1);
   for (const callbacks of hooks.values()) assert.equal(callbacks.length, 1);
 });

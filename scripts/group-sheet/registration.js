@@ -1,6 +1,6 @@
 import { MODULE_ID, SUBMODULE, SHEET_ID } from "./constants.js";
 import { registerBastionSheet } from "../bastion-sheet/registration.js";
-import { createGroupActor, MKGroupSheet } from "./sheet.js";
+import { createGroupActor, getGroupSheetClass } from "./sheet.js";
 import { getSettingValue } from "./group-settings.js";
 import { patchActorCreateDialog } from "./actor-create-dialog.js";
 import { registerGroupSheetSocket, handleTravelPromptChatMessage } from "./transport.js";
@@ -27,11 +27,12 @@ function registerGroupSheet() {
   if (groupSheetRegistered) return true;
   const game = globalThis.game;
   const Hooks = globalThis.Hooks;
-  if (!game || !Hooks?.on || !Hooks?.once || !globalThis.CONFIG?.Actor) return false;
+  if (!game || typeof Hooks?.on !== "function" || typeof Hooks?.once !== "function" || !globalThis.CONFIG?.Actor) return false;
 
   const ActorsCollection = globalThis.foundry?.documents?.collections?.Actors;
 
-  if (!ActorsCollection?.registerSheet) {
+  const MKGroupSheet = getGroupSheetClass();
+  if (!MKGroupSheet || typeof ActorsCollection?.registerSheet !== "function") {
     return false;
   }
 

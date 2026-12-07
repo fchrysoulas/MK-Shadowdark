@@ -14,8 +14,6 @@ import { getSheetTheme, bindSheetThemeToggle } from "../libs/sheet-themes.js";
 import { getGroupItemSelection } from "../libs/group-inventory-items.js";
 import { discardStoredInventoryItem, transferStoredInventoryItem } from "../libs/stored-inventory-service.js";
 
-const ActorSheetBase = globalThis.foundry?.appv1?.sheets?.ActorSheet;
-const TextEditorImplementation = globalThis.foundry?.applications?.ux?.TextEditor?.implementation;
 
 function getBastionType(key) {
   return BASTION_TYPES.find(type => type.key === key) ?? BASTION_TYPES[0];
@@ -57,7 +55,7 @@ function getDropEventData(event) {
   const nativeEvent = event?.originalEvent ?? event;
 
   try {
-    const data = TextEditorImplementation?.getDragEventData?.(nativeEvent);
+    const data = globalThis.foundry?.applications?.ux?.TextEditor?.implementation?.getDragEventData?.(nativeEvent);
     if (data) return data;
   } catch (_error) {
     // Use the browser drag payload fallback below.
@@ -149,7 +147,7 @@ function getNumber(value, fallback = 0) {
 }
 
 function rerenderOpenBastionSheets(updatedActor) {
-  if (!updatedActor?.uuid) return;
+  if (!updatedActor?.uuid || !MKBastionSheet) return;
 
   for (const app of Object.values(globalThis.ui?.windows ?? {})) {
     if (!(app instanceof MKBastionSheet) || !app.rendered) continue;
@@ -218,7 +216,7 @@ async function createBastionActor({ name = "New Bastion", folder = null } = {}) 
   return actor;
 }
 
-class MKBastionSheet extends ActorSheetBase {
+const defineBastionSheet = ActorSheetBase => class MKBastionSheet extends ActorSheetBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["shadowdark", "sheet", "actor", "mk-bastion-sheet-window"],
@@ -805,10 +803,19 @@ class MKBastionSheet extends ActorSheetBase {
 
     return null;
   }
+};
+
+let MKBastionSheet;
+function getBastionSheetClass() {
+  const base = globalThis.foundry?.appv1?.sheets?.ActorSheet;
+  if (typeof base === "function") MKBastionSheet ??= defineBastionSheet(base);
+  return MKBastionSheet;
 }
+getBastionSheetClass();
 
 export {
   createBastionActor,
+  getBastionSheetClass,
   getBastionState,
   MKBastionSheet,
   rerenderOpenBastionSheets,

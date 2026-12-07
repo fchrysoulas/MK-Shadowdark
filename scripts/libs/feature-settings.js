@@ -9,8 +9,8 @@ const FEATURE_SETTINGS_TEMPLATE = `modules/${MODULE_ID}/templates/feature-settin
 const FEATURE_MENUS = Object.freeze([
   {
     key: "detailedWounds",
-    title: "Detailed Wounds",
-    hint: "Configure body-location wound tracking on Shadowdark player sheets.",
+    title: "MK_SHADOWDARK.menus.detailedWounds.title",
+    hint: "MK_SHADOWDARK.menus.detailedWounds.hint",
     icon: "fas fa-heart-crack",
     settings: ["detailedWoundsEnabled"]
   },
@@ -43,6 +43,8 @@ function registerSetting(key, definition) {
   });
 }
 
+function localize(value) { return globalThis.game?.i18n?.localize?.(value) ?? String(value ?? ""); }
+
 function settingDescriptor(key) {
   const definition = game.settings.settings.get(`${MODULE_ID}.${key}`);
   if (!definition) return null;
@@ -53,8 +55,8 @@ function settingDescriptor(key) {
   const isSelect = Boolean(choices && Object.keys(choices).length);
   return {
     key,
-    name: String(definition.name ?? key).replace(/^.*?(?:\s\|\s|:\s*)/, ""),
-    hint: String(definition.hint ?? ""),
+    name: localize(definition.name ?? key).replace(/^.*?(?:\s\|\s|:\s*)/, ""),
+    hint: localize(definition.hint ?? ""),
     value,
     isBoolean,
     isNumber,
@@ -86,7 +88,7 @@ function registerMenus() {
       static get defaultOptions() {
         return foundry.utils.mergeObject(super.defaultOptions, {
           id: `${MODULE_ID}-${feature.key}-settings`,
-          title: `MK-Shadowdark | ${feature.title}`,
+          title: `MK-Shadowdark | ${localize(feature.title)}`,
           template: FEATURE_SETTINGS_TEMPLATE,
           width: 680,
           height: "auto",
@@ -97,8 +99,8 @@ function registerMenus() {
 
       getData() {
         return {
-          title: feature.title,
-          hint: feature.hint,
+          title: localize(feature.title),
+          hint: localize(feature.hint),
           sections: [{
             title: "",
             settings: feature.settings.map(settingDescriptor).filter(Boolean)
@@ -132,8 +134,8 @@ function registerMenus() {
 
 Hooks.once("init", () => {
   registerSetting("detailedWoundsEnabled", {
-    name: "Detailed Wounds | Enabled",
-    hint: "Adds an active-wounds summary below Stats on Shadowdark player character sheets and opens the six-zone, location-specific severity board in a separate window.",
+    name: "MK_SHADOWDARK.settings.detailedWoundsEnabled.name",
+    hint: "MK_SHADOWDARK.settings.detailedWoundsEnabled.hint",
     scope: "world",
     config: true,
     type: Boolean,
@@ -145,7 +147,7 @@ Hooks.once("init", () => {
     }
   });
   registerSetting("detailedWoundsMigrationVersion", {
-    name: "Detailed Wounds Migration Version",
+    name: "MK_SHADOWDARK.settings.detailedWoundsMigrationVersion.name",
     scope: "world",
     config: false,
     type: Number,

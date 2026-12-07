@@ -50,6 +50,14 @@ test("bilateral upper-limb loss can reduce effective hand capacity to zero", () 
   assert.equal(state.upperLimbLosses.length, 2);
 });
 
+test("partial finger loss keeps a usable hand but all four fingers lost removes it", () => {
+  const partial = { status: "critical", hits: 1, severityRoll: 11, resultKey: "lostFingers", fingersLost: 3 };
+  assert.equal(deriveWoundFunctionalState(woundData({ rightArm: partial })).usableHands, 2);
+  const complete = deriveWoundFunctionalState(woundData({ rightArm: { ...partial, fingersLost: 4 } }));
+  assert.equal(complete.usableHands, 1);
+  assert.deepEqual(complete.upperLimbLosses.map(loss => loss.outcomeKey), ["lostHand"]);
+});
+
 test("configured hand capacity is reduced rather than replaced by wound state", () => {
   const state = deriveWoundFunctionalState(woundData({
     rightArm: wound("critical", 9, "lostHand")
@@ -83,6 +91,15 @@ test("lower-limb loss exposes persistent mobility restrictions without inventing
   }));
   assert.equal(brokenLeg.mobility.restricted, false);
   assert.equal(brokenLeg.mobility.cannotRun, false);
+});
+
+test("torn muscles and severed tendons do not count as amputations or remove mobility", () => {
+  for (const [severityRoll, resultKey] of [[14, "tornMuscle"], [15, "severedTendon"]]) {
+    const state = deriveWoundFunctionalState(woundData({ rightLeg: wound("critical", severityRoll, resultKey) }));
+    assert.equal(state.mobility.restricted, false);
+    assert.equal(state.mobility.cannotRun, false);
+    assert.deepEqual(state.mobility.lowerLimbLosses, []);
+  }
 });
 
 test("current v3 records without a stored result key remain derivable from severity", () => {

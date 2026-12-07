@@ -54,7 +54,7 @@ The Character Dashboard and its matching Item sheets are provided by the separat
 | Focus Tracker | Tracks active Focus spells, capacity, maintenance checks, and spell loss, with sheet and chat controls. |
 | Targeted Spell DC | Uses target Active Effects to set the spellcasting DC; multiple targets use the highest applicable value. |
 | Death Timer | Centered, slightly translucent portrait controls for dying characters, death checks, damage penalties, and native Dead status. |
-| Detailed Wounds | GM-managed player injuries from one d100 table: 1-40 is Just a Scar; 41-100 determines location and injury, with recovery, automatic penalties, and editable wound history. |
+| Detailed Wounds | GM-managed player injuries from one d100 table: 1-40 is Just a Scar; 41-100 determines location and injury, with an independent injury list, automatic penalties, timed recovery, and a scar-roll prompt at 0 HP. |
 | Initiative | Individual player initiative with one shared hostile NPC roll and enemy turn. |
 | Morale Automation | Checks a hostile force at half strength, or a solo enemy at half HP; supports a morale leader, immunity, and Fleeing status. |
 | Land Battle | Scene-saved hex battlefield for warband NPCs, with drag-and-drop deployment and movement, one unit per hex, reserves, rounds, independent HP, and recorded battle outcomes. |
@@ -83,39 +83,56 @@ Select a unit to edit its battle HP, AC, level, army, orders, and notes. Resolve
 
 #### Detailed Wounds
 
-Open the character's Wounds summary. The GM can click **Random Wound** to roll **1d100** once for both the location and injury. Results **1-40** are **Just a Scar** and leave existing wounds untouched. Non-permanent injuries come first, followed by permanent injuries at **85-99** and instant death at **100**:
+The character sheet's **Wounds** box shows two counters: **Scars first**, then **Wounds**, including **0** when empty. Click it to open the detailed list, where each entry shows its injury, location, consequence, and remaining duration. Players can view the counters and list, but **only the GM can add or remove injuries or edit/reset scars**. There is no paperdoll, condition history, location counter, or incremental severity. Every scar roll applies its own table result, even when another injury already affects the same location; it does not replace or worsen that injury.
+
+In the Wounds window, the GM can choose a wound from the **Enduring wounds** or **Other wounds** list, select its location, and click **Add Wound** without a random d100 roll. Permanent limb losses and partial finger loss are available; the GM chooses the affected side and, for fingers, the number lost. Timed durations and temporary maximum-HP reductions roll normally when required. Missing limbs cannot be selected again. Manual additions do not increase the scar counter.
+
+Each **Just a Scar** result (1-40) increases that character's **Scars** counter by **1**, without creating an active injury. The GM can **Save** an edited whole-number count or **Reset** it to 0 in the Wounds window. Older characters start at 0 unless the GM enters their historical count; previous chat results are not retroactively counted. Editing scars does not change wounds, penalties, or HP.
+
+When a Player character drops from **positive HP to 0 HP**, the **active GM** receives a **Roll Scar** prompt. Confirming rolls **1d100** once; **Not Now** or closing it does not roll. Repeated updates while HP remains 0 do not prompt again. Healing above 0 and dropping again rearm the prompt. NPCs, inactive features, and characters already at 0 on reload do not trigger it. This works independently of the Death Timer setting and also handles unlinked character tokens. **Roll Scar** remains available in the list for manual GM rolls.
+
+Each scar roll posts a public Shadowdark dice card showing **1d100** and its **rolled total**, alongside the injury description. The message retains the native roll for dice inspection and Dice So Nice integration.
 
 | d100 | Location | Injury |
 | --- | --- | --- |
-| 1-40 | Any | Just a Scar |
-| 41-46 | Head | Concussion |
-| 47-52 | Right Arm | Crippling Pain |
-| 53-58 | Left Arm | Crippling Pain |
-| 59-64 | Body | Crippling Pain |
-| 65-70 | Right Leg | Crippling Pain |
-| 71-76 | Left Leg | Crippling Pain |
-| 77 | Head | Broken Jaw |
-| 78 | Right Arm | Broken Arm |
-| 79 | Left Arm | Broken Arm |
-| 80-81 | Right Leg | Broken Leg |
-| 82-83 | Left Leg | Broken Leg |
-| 84 | Body | Internal Organ Bleeding (Bleeding; -1 CON) |
-| 85-86 | Right Arm | Lost Fingers (-1 DEX permanently) |
-| 87-88 | Left Arm | Lost Fingers (-1 DEX permanently) |
-| 89 | Head | Ear Damage (DISADV on hearing-based WIS checks permanently) |
-| 90 | Head | Lost Teeth |
-| 91 | Head | Lost Eye |
-| 92 | Right Arm | Lost Hand |
-| 93 | Left Arm | Lost Hand |
-| 94 | Right Leg | Lost Foot |
-| 95 | Left Leg | Lost Foot |
-| 96 | Right Arm | Lost Arm |
-| 97 | Left Arm | Lost Arm |
-| 98 | Right Leg | Lost Leg |
-| 99 | Left Leg | Lost Leg |
+| 1-40 | - | Just a Scar |
+| 41-46 | Right Arm | Crippling Pain |
+| 47-52 | Left Arm | Crippling Pain |
+| 53-58 | Body | Crippling Pain |
+| 59-64 | Right Leg | Crippling Pain |
+| 65-70 | Left Leg | Crippling Pain |
+| 71-76 | Body | Shattered: one piece of gear you wield is destroyed |
+| 77-78 | Body | Stubborn Bleed: lose 1d4 HP per round for 1d4 rounds |
+| 79-80 | Head | Bell Rung: utterly disoriented for 1d4 rounds |
+| 81-82 | Head | Sand Everywhere: blinded for 1d4 rounds |
+| 83-84 | Body | Lingering Wound: temporarily lose 1d4 maximum HP |
+| 85-86 | Body | Ruptured Organ: permanently lose 1 point of CON |
+| 87-88 | Limb | Severed Tendon: permanently lose 1 point of DEX; 1d4: 1 Leg, 2 Arm, 3 Foot, 4 Hand |
+| 89-90 | Limb | Torn Muscle: permanently lose 1 point of STR; 1d4: 1 Leg, 2 Arm, 3 Foot, 4 Hand |
+| 91-92 | Head | Disfigured: permanently lose 1 point of CHA |
+| 93-94 | Head | Brain Damage: permanently lose 1 point of INT |
+| 95-96 | Head | Ringing Ears: permanently lose 1 point of WIS |
+| 97 | Head | Blinded: lose an eye; DISADV on sight-based checks |
+| 98-99 | Limb | Lop: 1d4, 1 Leg, 2 Arm, 3 Foot, 4 Hand |
 | 100 | Head | Instant Death |
 
-Another injury to an already wounded location can worsen its current result; instant death from a random wound still requires 100. Body wounds cause internal bleeding instead of a heart-related death save. Saved heart wounds convert to internal bleeding, and saved Broken Ribs become Crippling Pain with the same -1 CON penalty, retaining their history. Other existing wounds retain their penalties and recovery durations. Left-click a location to worsen it or right-click to improve it; players can inspect the board, while the GM manages injuries.
+**Crippling Pain** applies **-1 CON only**, regardless of location. Arm injuries do not force held items to drop, and leg injuries no longer cause a fall prone.
+
+**Shattered** (71-76) destroys one piece of wielded gear. The GM chooses the affected item and resolves its inventory change; no item is selected or deleted automatically, and no ability penalty is applied. **Ruptured Organ** (85-86) applies a permanent **-1 CON** penalty through the consolidated wound effect.
+
+**Severed Tendon** (87-88) and **Torn Muscle** (89-90) each have a **2% chance**. Each rolls **1d4: 1 Leg, 2 Arm, 3 Foot, 4 Hand**, then **1d2** for right or left if both sides remain eligible. The selected limb and follow-up roll remain in chat and the injury description. These are permanent **-1 DEX** and **-1 STR** injuries respectively, not amputations or finger loss, and do not reduce usable hands or add mobility restrictions. Existing saved tendon and muscle injuries keep their locations without rerolls.
+
+**Lost Arm**, **Lost Leg**, **Lost Foot**, and **Lost Hand** each apply permanent **-1 DEX, -1 STR, and -1 CON** penalties and retain their limb-use restrictions. Partial finger loss remains **-1 DEX only**; reaching four fingers lost becomes Lost Hand and adds its STR/CON penalties once. Tendon and muscle injuries do not remove a limb and do not receive an extra CON penalty. **Lop does not cause bleeding or periodic HP loss**. The active GM refreshes saved limb-loss penalties on reload without rerolling or changing the injuries.
+
+**Body - Crippling Pain** has a **6% chance** (53-58), applying the existing **-1 CON** penalty. Rolls 1-40 are harmless scars: they increment the Scars counter and post the result to chat without adding a condition or altering existing injuries. The base probabilities are **40% harmless scar**, **44% non-permanent injury**, **15% permanent injury**, and **1% instant death**. Base condition chances remain **40% OK**, **40% Wounded**, **19% Critical**, and **1% Destroyed**.
+
+**Bell Rung** records disorientation for **1d4 rounds**, without an additional blanket disadvantage. **Sand Everywhere** supplies temporary blindness for **1d4 rounds**. Timed entries expire individually; blindness remains while any Sand Everywhere entry is active, and expiry never removes another source of blindness. **Stubborn Bleed** rolls **1d4 rounds**, then a fresh **1d4 HP loss** at each completed Combat round, including its last. There is no immediate damage or CON penalty. The active GM uses native Shadowdark damage and Death Timer handling; persisted per-injury claims prevent duplicate damage. Uncertain pending native damage is retained for GM review rather than replayed. Rest-based legacy injuries still use completed days of rest, and the wound-recovery API supports manual round advancement outside Combat.
+
+**Lop** has a **2% chance** and rolls **1d4** for Leg, Arm, Foot, or Hand, followed by **1d2** for the side if both remain eligible. Already missing limbs cannot be lost again; an unavailable result is reported without a replacement roll. Hand rolls **1d4 fingers** and tracks that explicit loss per hand. Losing 4 fingers, immediately or cumulatively, becomes Lost Hand. This is Lop's specific rule, not location severity progression. An arm or leg loss subsumes its missing hand or foot without clearing unrelated injuries at that location. Limb losses remain Critical, retain their ability penalties, and reduce usable hands or restrict mobility as appropriate.
+
+All ability and maximum-HP penalties share one consolidated **Wound Penalties** effect. Independent injuries contribute their own penalties; removing an entry removes only its contribution. **Lingering Wound** rolls **1d4 once** and temporarily reduces maximum HP by that stored amount **until the GM removes the wound**. It has no automatic round or rest-day expiry. Removing it restores the maximum without healing current HP; applying or refreshing it does not deal damage or repeatedly deduct HP. Multiple Lingering Wounds keep separate rolled amounts. Existing saved Lingering Wounds retain their prior 1-HP reduction without a retroactive roll, but are now temporary/removable. **Blinded** means one lost eye with sight-based disadvantage, not full blindness. Broken Arm, Broken Leg, Lost Tongue, and standalone Lost Foot are not new table results; Foot remains part of Lop.
+
+On reload, the active GM migrates existing active wounds into independent list entries, preserving injuries, amputations, finger counts, remaining recovery durations, and pending bleed claims without rerolling them. Old per-location histories and hit counters are no longer part of the list. Retired head names keep their revised outcomes; old Broken Jaw, fractures, and Internal Organ Bleeding remain legacy injuries without new retroactive blindness or periodic damage.
 
 ### Equipment and tokens
 

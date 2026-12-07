@@ -6,10 +6,10 @@ const sourceUrl = new URL("../scripts/detailed-wounds/detailed-wounds.js", impor
 
 test("Detailed Wounds normal reads use only current-schema normalization", async () => {
   const source = await readFile(sourceUrl, "utf8");
-  const normalizeBlock = source.match(/function normalizeData\(raw\) \{([\s\S]*?)\n  \}/);
+  const normalizeBlock = source.match(/const normalizeData = raw => ([^;]+);/);
 
   assert.ok(normalizeBlock, "normalizeData must exist");
-  assert.match(normalizeBlock[1], /normalizeCurrentWoundData\(raw\)/);
+  assert.match(normalizeBlock[1], /normalizeInjuryListData\(raw\)/);
   assert.doesNotMatch(normalizeBlock[1], /abdomen|getLegacyStatus|severityRanks/);
 });
 

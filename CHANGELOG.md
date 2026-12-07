@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.9.37
+
+### Added
+
+- Added GM-only manual wound selection, grouped into Enduring wounds and Other wounds, with explicit locations and finger-loss counts. Players can inspect all injuries but cannot add or remove them.
+- Added a per-character Scars counter before Wounds on the character sheet. Just a Scar increments it; the GM can edit or reset it. Clicking the count-only box opens injury details.
+- Added one active-GM Roll Scar prompt when a Player character drops from positive HP to 0 HP, including unlinked tokens. Healing rearms the prompt; cancellation and reloads do not cause duplicate rolls.
+- Added the revised d100 table, including Shattered, Stubborn Bleed, Bell Rung, Sand Everywhere, Lingering Wound, Ruptured Organ, Severed Tendon, Torn Muscle, Disfigured, Brain Damage, Ringing Ears, Blinded, and Lop. Only 100 causes instant death.
+
+### Changed
+
+- Replaced the paperdoll, condition history, and per-location severity progression with independent injury-list entries. Existing injuries, locations, amputations, finger counts, recovery durations, and pending bleed claims migrate without rerolls. The Group Sheet supports multiple injuries at one location.
+- Wound rolls now display Shadowdark's native d100 dice card and total in chat alongside the injury description, preserving native roll data.
+- Crippling Pain applies -1 CON only at every location, without forced item drops or falling prone. Permanent arm, leg, foot, and hand loss applies -1 DEX, -1 STR, and -1 CON, retaining limb-use restrictions without bleeding. Partial finger loss applies -1 DEX; four fingers lost becomes Lost Hand.
+- Lop rolls 1d4 for Leg, Arm, Foot, or Hand, then an eligible side; Hand rolls 1d4 fingers. Severed Tendon and Torn Muscle roll the same limb locations but remain stat injuries, not amputations. Missing limbs cannot be lost again.
+- Lingering Wound rolls 1d4 temporary maximum-HP reduction once per injury until the GM removes it. Removal restores the maximum without healing current HP; saved fixed reductions remain 1 HP without rerolling.
+- Stubborn Bleed lasts 1d4 rounds and deals a fresh 1d4 native HP loss each completed round, including its last. Persisted claims and active-GM authority prevent duplicate damage. Bell Rung lasts 1d4 rounds without an additional blanket disadvantage; Sand Everywhere supplies temporary blindness for 1d4 rounds without removing other blindness sources.
+- New roll probabilities are 40% harmless scar, 44% non-permanent injury or gear damage, 15% permanent injury, and 1% instant death. Condition probabilities are 40% OK, 40% Wounded, 19% Critical, and 1% Destroyed.
+
 ## 1.9.36
 
 ### Added

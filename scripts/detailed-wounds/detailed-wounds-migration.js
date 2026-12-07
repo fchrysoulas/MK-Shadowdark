@@ -1,8 +1,8 @@
 import { normalizeWoundHistory } from "./history-core.js";
 
 const CURRENT_WOUND_DATA_VERSION = 3;
-// Refresh saved penalties and retire the removed body results.
-const WOUND_MIGRATION_VERSION = 5;
+// Refresh permanent limb-loss CON penalties without rerolling saved injuries.
+const WOUND_MIGRATION_VERSION = 12;
 
 const STATUS_RANKS = Object.freeze({
   ok: 1,
@@ -56,10 +56,10 @@ const WOUND_TABLES = Object.freeze({
     Object.freeze({
       min: 3,
       max: 6,
-      key: "concussion",
-      label: "Concussion",
+      key: "bellRung",
+      label: "Bell Rung",
       status: "wounded",
-      consequence: "DISADV on all checks and attacks for 1d4 rounds.",
+      consequence: "You're utterly disoriented for 1d4 rounds.",
       durationFormula: "1d4",
       durationUnit: "rounds"
     }),
@@ -69,36 +69,69 @@ const WOUND_TABLES = Object.freeze({
       key: "brokenJaw",
       label: "Broken Jaw",
       status: "wounded",
+      legacyOnly: true,
       consequence: "Cannot speak or cast spells for 2d6 days of rest.",
       durationFormula: "2d6",
       durationUnit: "days"
     }),
     Object.freeze({
-      min: 11,
-      max: 11,
-      key: "earDamage",
-      label: "Ear Damage",
+      min: 18,
+      max: 18,
+      key: "sandEverywhere",
+      label: "Sand Everywhere",
+      status: "wounded",
+      consequence: "You're blinded for 1d4 rounds.",
+      durationFormula: "1d4",
+      durationUnit: "rounds",
+      statusEffect: "blind"
+    }),
+    Object.freeze({
+      min: 12,
+      max: 12,
+      key: "disfigured",
+      label: "Disfigured",
       status: "critical",
-      consequence: "DISADV on hearing-based WIS checks permanently.",
+      consequence: "You permanently lose 1 point of CHA.",
+      changes: Object.freeze([["cha", -1]]),
       permanent: true
     }),
     Object.freeze({
-      min: 8,
-      max: 8,
-      key: "lostTeeth",
-      label: "Lost Teeth",
+      min: 13,
+      max: 13,
+      key: "lostTongue",
+      label: "Lost Tongue",
       status: "critical",
-      consequence: "-1 CHA permanently.",
-      changes: Object.freeze([["cha", -1]]),
+      legacyOnly: true,
+      consequence: "Permanent loss of speech.",
+      permanent: true
+    }),
+    Object.freeze({
+      min: 17,
+      max: 17,
+      key: "brainDamage",
+      label: "Brain Damage",
+      status: "critical",
+      consequence: "You permanently lose 1 point of INT.",
+      changes: Object.freeze([["int", -1]]),
+      permanent: true
+    }),
+    Object.freeze({
+      min: 11,
+      max: 11,
+      key: "ringingEars",
+      label: "Ringing Ears",
+      status: "critical",
+      consequence: "You permanently lose 1 point of WIS.",
+      changes: Object.freeze([["wis", -1]]),
       permanent: true
     }),
     Object.freeze({
       min: 9,
       max: 9,
-      key: "lostEye",
-      label: "Lost Eye",
+      key: "blinded",
+      label: "Blinded",
       status: "critical",
-      consequence: "DISADV on WIS checks permanently.",
+      consequence: "You lose an eye. DISADV on sight-based checks.",
       permanent: true
     }),
     Object.freeze({
@@ -135,9 +168,48 @@ const WOUND_TABLES = Object.freeze({
       key: "internalOrganBleeding",
       label: "Internal Organ Bleeding",
       status: "critical",
+      legacyOnly: true,
       consequence: "Bleeding; -1 CON.",
       changes: Object.freeze([["con", -1]]),
       bleeding: true
+    }),
+    Object.freeze({
+      min: 20,
+      max: 20,
+      key: "shattered",
+      label: "Shattered",
+      status: "wounded",
+      consequence: "One piece of gear you wield is destroyed."
+    }),
+    Object.freeze({
+      min: 19,
+      max: 19,
+      key: "stubbornBleed",
+      label: "Stubborn Bleed",
+      status: "critical",
+      consequence: "Lose 1d4 HP per round for 1d4 rounds.",
+      damageFormula: "1d4",
+      durationFormula: "1d4",
+      durationUnit: "rounds"
+    }),
+    Object.freeze({
+      min: 16,
+      max: 16,
+      key: "lingeringWound",
+      label: "Lingering Wound",
+      status: "critical",
+      consequence: "Your maximum HP is temporarily reduced by 1d4 until this wound is removed.",
+      maxHpPenaltyFormula: "1d4"
+    }),
+    Object.freeze({
+      min: 21,
+      max: 21,
+      key: "rupturedOrgan",
+      label: "Ruptured Organ",
+      status: "critical",
+      consequence: "You permanently lose 1 point of CON.",
+      changes: Object.freeze([["con", -1]]),
+      permanent: true
     })
   ]),
   arms: Object.freeze([
@@ -155,7 +227,7 @@ const WOUND_TABLES = Object.freeze({
       key: "cripplingPain",
       label: "Crippling Pain",
       status: "wounded",
-      consequence: "-1 CON; drop anything held in that hand.",
+      consequence: "-1 CON.",
       changes: Object.freeze([["con", -1]])
     }),
     Object.freeze({
@@ -164,6 +236,7 @@ const WOUND_TABLES = Object.freeze({
       key: "brokenArm",
       label: "Broken Arm",
       status: "wounded",
+      legacyOnly: true,
       consequence: "2d6 days of rest.",
       durationFormula: "2d6",
       durationUnit: "days"
@@ -174,7 +247,7 @@ const WOUND_TABLES = Object.freeze({
       key: "lostFingers",
       label: "Lost Fingers",
       status: "critical",
-      consequence: "-1 DEX permanently.",
+      consequence: "Lose 1d4 fingers; -1 DEX permanently. At 4 fingers lost on this hand, the hand is lopped off.",
       changes: Object.freeze([["dex", -1]]),
       permanent: true
     }),
@@ -184,18 +257,18 @@ const WOUND_TABLES = Object.freeze({
       key: "lostHand",
       label: "Lost Hand",
       status: "critical",
-      consequence: "-1 DEX and -1 STR.",
-      changes: Object.freeze([["dex", -1], ["str", -1]])
+      consequence: "-1 DEX, -1 STR, and -1 CON.",
+      changes: Object.freeze([["dex", -1], ["str", -1], ["con", -1]])
     }),
     Object.freeze({
       min: 10,
       max: 10,
       key: "lostArm",
       label: "Lost Arm",
-      status: "destroyed",
-      consequence: "Bleeding; -2 DEX and -2 STR.",
-      changes: Object.freeze([["dex", -2], ["str", -2]]),
-      bleeding: true
+      status: "critical",
+      lopOnly: true,
+      consequence: "-1 DEX, -1 STR, and -1 CON.",
+      changes: Object.freeze([["dex", -1], ["str", -1], ["con", -1]])
     })
   ]),
   legs: Object.freeze([
@@ -213,9 +286,8 @@ const WOUND_TABLES = Object.freeze({
       key: "cripplingPain",
       label: "Crippling Pain",
       status: "wounded",
-      consequence: "-1 CON; fall prone.",
-      changes: Object.freeze([["con", -1]]),
-      prone: true
+      consequence: "-1 CON.",
+      changes: Object.freeze([["con", -1]])
     }),
     Object.freeze({
       min: 7,
@@ -223,9 +295,30 @@ const WOUND_TABLES = Object.freeze({
       key: "brokenLeg",
       label: "Broken Leg",
       status: "wounded",
+      legacyOnly: true,
       consequence: "2d6 days of rest.",
       durationFormula: "2d6",
       durationUnit: "days"
+    }),
+    Object.freeze({
+      min: 15,
+      max: 15,
+      key: "severedTendon",
+      label: "Severed Tendon",
+      status: "critical",
+      consequence: "You permanently lose 1 point of DEX.",
+      changes: Object.freeze([["dex", -1]]),
+      permanent: true
+    }),
+    Object.freeze({
+      min: 14,
+      max: 14,
+      key: "tornMuscle",
+      label: "Torn Muscle",
+      status: "critical",
+      consequence: "You permanently lose 1 point of STR.",
+      changes: Object.freeze([["str", -1]]),
+      permanent: true
     }),
     Object.freeze({
       min: 9,
@@ -233,56 +326,57 @@ const WOUND_TABLES = Object.freeze({
       key: "lostFoot",
       label: "Lost Foot",
       status: "critical",
-      consequence: "Cannot run; -1 DEX and -1 STR.",
-      changes: Object.freeze([["dex", -1], ["str", -1]])
+      lopOnly: true,
+      consequence: "Cannot run; -1 DEX, -1 STR, and -1 CON.",
+      changes: Object.freeze([["dex", -1], ["str", -1], ["con", -1]])
     }),
     Object.freeze({
       min: 10,
       max: 10,
       key: "lostLeg",
       label: "Lost Leg",
-      status: "destroyed",
-      consequence: "Bleeding; -2 DEX and -2 STR.",
-      changes: Object.freeze([["dex", -2], ["str", -2]]),
-      bleeding: true
+      status: "critical",
+      lopOnly: true,
+      consequence: "-1 DEX, -1 STR, and -1 CON.",
+      changes: Object.freeze([["dex", -1], ["str", -1], ["con", -1]])
     })
   ])
 });
 
 // New outcomes use unused codes rather than renumbering saved injuries.
 // The table order, not the numeric code, determines worsening and improvement.
-const MAX_WOUND_SEVERITY = 11;
+const MAX_WOUND_SEVERITY = 21;
+const LOP_OUTCOME = Object.freeze({
+  key: "lop",
+  label: "Lop",
+  status: "critical",
+  consequence: "You lose a limb. 1d4: 1 Leg, 2 Arm, 3 Foot, 4 Hand (lose 1d4 fingers; all 4 means Lost Hand).",
+  permanent: true
+});
 const WOUND_ROLL_TABLE = Object.freeze([
   [1, 40, null, 1],
-  [41, 46, "head", 3],
-  [47, 52, "rightArm", 3],
-  [53, 58, "leftArm", 3],
-  [59, 64, "body", 3],
-  [65, 70, "rightLeg", 3],
-  [71, 76, "leftLeg", 3],
-  [77, 77, "head", 7],
-  [78, 78, "rightArm", 7],
-  [79, 79, "leftArm", 7],
-  [80, 81, "rightLeg", 7],
-  [82, 83, "leftLeg", 7],
-  [84, 84, "body", 9],
-  [85, 86, "rightArm", 11],
-  [87, 88, "leftArm", 11],
-  [89, 89, "head", 11],
-  [90, 90, "head", 8],
-  [91, 91, "head", 9],
-  [92, 92, "rightArm", 9],
-  [93, 93, "leftArm", 9],
-  [94, 94, "rightLeg", 9],
-  [95, 95, "leftLeg", 9],
-  [96, 96, "rightArm", 10],
-  [97, 97, "leftArm", 10],
-  [98, 98, "rightLeg", 10],
-  [99, 99, "leftLeg", 10],
+  [41, 46, "rightArm", 3],
+  [47, 52, "leftArm", 3],
+  [53, 58, "body", 3],
+  [59, 64, "rightLeg", 3],
+  [65, 70, "leftLeg", 3],
+  [71, 76, "body", 20],
+  [77, 78, "body", 19],
+  [79, 80, "head", 3],
+  [81, 82, "head", 18],
+  [83, 84, "body", 16],
+  [85, 86, "body", 21],
+  [87, 88, null, 15, getWoundOutcome("rightLeg", 15)],
+  [89, 90, null, 14, getWoundOutcome("rightLeg", 14)],
+  [91, 92, "head", 12],
+  [93, 94, "head", 17],
+  [95, 96, "head", 11],
+  [97, 97, "head", 9],
+  [98, 99, null, 0, LOP_OUTCOME],
   [100, 100, "head", 10]
-].map(([min, max, location, severityRoll]) => Object.freeze({
+].map(([min, max, location, severityRoll, outcome]) => Object.freeze({
   min, max, location, severityRoll,
-  outcome: location ? getWoundOutcome(location, severityRoll) : WOUND_TABLES.head[0]
+  outcome: outcome ?? (location ? getWoundOutcome(location, severityRoll) : WOUND_TABLES.head[0])
 })));
 
 const LEGACY_TO_CURRENT = Object.freeze({
@@ -335,6 +429,26 @@ function isRetiredRibWound(locationKey, wound) {
   return locationKey === "body" && wound?.resultKey === "brokenRibs";
 }
 
+function hasOutdatedLimbLossStatus(locationKey, wound) {
+  if (normalizeLegacyStatus(wound) !== "destroyed") return false;
+  const outcome = getWoundOutcome(locationKey, wound?.severityRoll);
+  return ["lostArm", "lostLeg"].includes(outcome?.key)
+    && (!wound?.resultKey || wound.resultKey === outcome.key);
+}
+
+function getRetiredHeadResult(locationKey, wound) {
+  if (locationKey !== "head") return null;
+  const resultKey = String(wound?.resultKey ?? "").trim();
+  if (resultKey === "concussion") {
+    return { key: "bellRung", severityRoll: clampInteger(wound.severityRoll, 3, 6) };
+  }
+  if (["lostNose", "lostTeeth"].includes(resultKey)
+    || (!resultKey && Number(wound?.severityRoll) === 8)) return { key: "disfigured", severityRoll: 12 };
+  if (resultKey === "earDamage") return { key: "ringingEars", severityRoll: 11 };
+  if (resultKey === "lostEye") return { key: "blinded", severityRoll: 9 };
+  return null;
+}
+
 function normalizeWoundLocation(value, locationKey = null) {
   const objectValue = value && !Array.isArray(value) && typeof value === "object" ? value : null;
   const status = normalizeLegacyStatus(value);
@@ -364,11 +478,52 @@ function normalizeWoundLocation(value, locationKey = null) {
     normalized.severityRoll = 3;
     normalized.resultKey = "cripplingPain";
   }
+  if (hasOutdatedLimbLossStatus(locationKey, normalized)) normalized.status = "critical";
+  const retiredHead = getRetiredHeadResult(locationKey, normalized);
+  if (retiredHead) {
+    normalized.status = "critical";
+    normalized.severityRoll = retiredHead.severityRoll;
+    normalized.resultKey = retiredHead.key;
+  }
+
+  if (["rightArm", "leftArm"].includes(locationKey) && ["lostFingers", "lostHand"].includes(normalized.resultKey)) {
+    for (const key of ["fingersLost", "fingerLossRoll"]) {
+      const count = Number(objectValue?.[key]);
+      if (Number.isFinite(count) && count > 0) normalized[key] = clampInteger(count, 1, 4);
+    }
+    if (normalized.resultKey === "lostFingers" && normalized.fingersLost === 4) {
+      normalized.status = "critical";
+      normalized.severityRoll = 9;
+      normalized.resultKey = "lostHand";
+    }
+  }
+  if (["rightArm", "leftArm", "rightLeg", "leftLeg"].includes(locationKey)
+    && Number(objectValue?.lopRoll) >= 1) normalized.lopRoll = clampInteger(objectValue.lopRoll, 1, 4);
 
   if (objectValue?.legacy === true) normalized.legacy = true;
 
   const durationValue = Math.floor(Number(objectValue?.durationValue));
   if (Number.isFinite(durationValue) && durationValue > 0) normalized.durationValue = durationValue;
+  if (typeof objectValue?.roundCombatId === "string" && objectValue.roundCombatId) {
+    normalized.roundCombatId = objectValue.roundCombatId;
+    normalized.roundProcessed = clampInteger(objectValue.roundProcessed, 0, Number.MAX_SAFE_INTEGER);
+  }
+  const pending = objectValue?.pendingBleed;
+  if (locationKey === "body" && pending && typeof pending.id === "string"
+    && Number.isFinite(pending.beforeHp) && Number.isFinite(pending.afterHp)
+    && Number.isFinite(pending.amount) && pending.amount >= 1 && pending.amount <= 4
+    && Number.isFinite(pending.durationBefore) && pending.durationBefore > 0) {
+    normalized.pendingBleed = {
+      id: pending.id,
+      beforeHp: Math.max(0, pending.beforeHp),
+      afterHp: Math.max(0, pending.afterHp),
+      amount: Math.floor(pending.amount),
+      durationBefore: Math.floor(pending.durationBefore),
+      attempted: pending.attempted === true,
+      combatId: typeof pending.combatId === "string" ? pending.combatId : "",
+      round: clampInteger(pending.round, 0, Number.MAX_SAFE_INTEGER)
+    };
+  }
 
   const saveTotal = Number(objectValue?.saveTotal);
   if (!retiredHeart && Number.isFinite(saveTotal)) normalized.saveTotal = saveTotal;
@@ -421,7 +576,13 @@ function getWoundOutcome(locationKey, severityRoll) {
   const location = WOUND_LOCATION_RULES.find(entry => entry.key === locationKey);
   const table = location ? WOUND_TABLES[location.table] : null;
   const roll = clampInteger(severityRoll, 1, MAX_WOUND_SEVERITY);
-  return table?.find(outcome => roll >= outcome.min && roll <= outcome.max) ?? null;
+  const outcome = table?.find(entry => roll >= entry.min && roll <= entry.max);
+  if (outcome) return outcome;
+  // Tendon and muscle results share their mechanics across all limb types;
+  // retain existing severity codes and the legacy location tables unchanged.
+  return location?.table === "arms" ? WOUND_TABLES.legs.find(entry => (
+    ["severedTendon", "tornMuscle"].includes(entry.key) && roll >= entry.min && roll <= entry.max
+  )) ?? null : null;
 }
 
 function getWoundSeverityRank(locationKey, severityRoll) {
@@ -435,14 +596,17 @@ function getNextWoundSeverityRoll(severityRoll, locationKey) {
   const table = location ? WOUND_TABLES[location.table] : null;
   if (!table) return 0;
   const rank = getWoundSeverityRank(locationKey, severityRoll);
-  return rank >= table.length - 1 ? table.at(-1).max : table[rank + 1].min;
+  const next = table.slice(rank + 1).find(outcome => !outcome.legacyOnly && !outcome.lopOnly);
+  return next?.min ?? table[rank]?.max ?? 0;
 }
 
 function getPreviousWoundSeverityRoll(severityRoll, locationKey) {
   const location = WOUND_LOCATION_RULES.find(entry => entry.key === locationKey);
   const table = location ? WOUND_TABLES[location.table] : null;
   const rank = getWoundSeverityRank(locationKey, severityRoll);
-  return rank <= 1 ? 0 : table[rank - 1].min;
+  if (rank <= 1) return 0;
+  const previous = table.slice(0, rank).reverse().find(outcome => !outcome.legacyOnly);
+  return previous?.status === "ok" ? 0 : previous?.min ?? 0;
 }
 
 function mergeLegacyLocations(sourceLocations, keys) {
@@ -481,7 +645,9 @@ function migrateLegacyWoundData(raw) {
     const hasObsoleteLocations = Object.keys(locations).some(key => !LOCATION_KEYS.includes(key));
     return { data, needsWrite: hasObsoleteLocations
       || isRetiredHeartWound("body", locations.body)
-      || isRetiredRibWound("body", locations.body) };
+      || isRetiredRibWound("body", locations.body)
+      || Boolean(getRetiredHeadResult("head", locations.head))
+      || LOCATION_KEYS.some(key => hasOutdatedLimbLossStatus(key, locations[key])) };
   }
 
   for (const location of WOUND_LOCATION_RULES) {

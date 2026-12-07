@@ -17,7 +17,6 @@ import {
 } from "../scripts/detailed-wounds/detailed-wounds-migration.js";
 import { advanceWoundRecovery } from "../scripts/detailed-wounds/recovery-core.js";
 
-const runtimeUrl = new URL("../scripts/detailed-wounds/history-runtime.js", import.meta.url);
 const manifestUrl = new URL("../module.json", import.meta.url);
 
 function currentLocations(overrides = {}) {
@@ -117,6 +116,18 @@ test("editing or removing history never changes the wound mechanical record", ()
   assert.equal(removed.durationValue, 2);
 });
 
+test("finger-loss transitions are mechanical changes and history edits preserve their tracked count", () => {
+  const record = {
+    status: "critical", hits: 1, severityRoll: 11, resultKey: "lostFingers", fingersLost: 1, fingerLossRoll: 1
+  };
+  assert.notEqual(woundMechanicalSignature(record), woundMechanicalSignature({ ...record, fingersLost: 3, fingerLossRoll: 2 }));
+  const withNote = appendHistoryEntry(record, createHistoryEntry({ id: "fingers", note: "Lost a finger" }));
+  const edited = editHistoryEntry(withNote, "fingers", "Goblin blade");
+  assert.equal(edited.fingersLost, 1);
+  assert.equal(edited.fingerLossRoll, 1);
+  assert.equal(woundMechanicalSignature(edited), woundMechanicalSignature(record));
+});
+
 test("wound recovery preserves informational history after mechanical recovery", () => {
   const data = {
     version: 3,
@@ -125,7 +136,7 @@ test("wound recovery preserves informational history after mechanical recovery",
         status: "wounded",
         hits: 1,
         severityRoll: 3,
-        resultKey: "concussion",
+        resultKey: "bellRung",
         durationValue: 1,
         history: [{
           id: "concussion-1",
@@ -150,31 +161,9 @@ test("wound recovery preserves informational history after mechanical recovery",
   assert.equal(result.data.locations.head.history[0].note, "Falling stone");
 });
 
-test("history runtime observes mechanical transitions and exposes GM-only note controls", async () => {
-  const source = await readFile(runtimeUrl, "utf8");
-
-  assert.match(source, /Hooks\.on\("preUpdateActor"/);
-  assert.match(source, /Hooks\.on\("updateActor"/);
-  assert.match(source, /woundMechanicalSignature\(before\) === woundMechanicalSignature\(after\)/);
-  assert.match(source, /isPrimaryActiveGM\(\)/);
-  assert.match(source, /addHistoryNote/);
-  assert.match(source, /updateHistoryNote/);
-  assert.match(source, /deleteHistoryEntry/);
-  assert.match(source, /data-history-action="edit"/);
-  assert.match(source, /data-history-action="delete"/);
-  assert.doesNotMatch(source, /buildWoundPenaltyChanges|resolveWoundConsequences|classifyWoundRecovery/);
-});
-
-test("history loads after canonical recovery while remaining ahead of later wound consumers", async () => {
+test("the live module no longer loads condition history controls or styles", async () => {
   const manifest = JSON.parse(await readFile(manifestUrl, "utf8"));
-  const woundsIndex = manifest.esmodules.indexOf("scripts/detailed-wounds/detailed-wounds.js");
-  const recoveryIndex = manifest.esmodules.indexOf("scripts/detailed-wounds/recovery-runtime.js");
-  const historyIndex = manifest.esmodules.indexOf("scripts/detailed-wounds/history-runtime.js");
-  const consequencesIndex = manifest.esmodules.indexOf("scripts/detailed-wounds/functional-consequences-runtime.js");
-
-  assert.ok(woundsIndex >= 0);
-  assert.equal(recoveryIndex, woundsIndex + 1);
-  assert.ok(historyIndex > recoveryIndex);
-  assert.ok(consequencesIndex > historyIndex);
-  assert.ok(manifest.styles.includes("styles/detailed-wounds-history.css"));
+  assert.equal(manifest.esmodules.includes("scripts/detailed-wounds/history-runtime.js"), false);
+  assert.equal(manifest.styles.includes("styles/detailed-wounds-history.css"), false);
+  assert.equal(manifest.esmodules.includes("scripts/detailed-wounds/zero-hp-trigger.js"), true);
 });

@@ -1,255 +1,321 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
+import { woundFixture as fixture } from "./helpers/detailed-wounds-fixture.mjs";
+import { deriveWoundFunctionalState } from "../scripts/detailed-wounds/functional-consequences-core.js";
 
-import { WOUND_MIGRATION_VERSION, normalizeCurrentWoundData } from "../scripts/detailed-wounds/detailed-wounds-migration.js";
+test("a harmless scar increments its counter without changing injuries, timers, or penalties", async t => {
+  const f = await fixture(t, { totals: [40], locations: { head: { status: "wounded", severityRoll: 3, resultKey: "bellRung", durationValue: 2 } } });
+  const before = f.data();
+  const writes = f.writes.length;
+  const result = await f.wounds.rollRandom(f.actor);
+  assert.equal(result.injury, null);
+  assert.deepEqual(f.data(), before);
+  assert.equal(f.writes.length, writes + 1);
+  assert.equal(f.wounds.getScarCount(f.actor), 1);
+  assert.equal(f.writes.at(-1).key, "scarCount");
+  assert.deepEqual(f.formulas, ["1d100"]);
+  assert.match(f.messages[0].flavor, /Just a Scar/);
+  assert.match(f.messages[0].content, /class="dice-total">40</);
+});
 
-let fixtureId = 0;
+test("wound chat renders the configured system roll with its visible d100 total and native roll metadata", async t => {
+  const f = await fixture(t, { totals: [79] });
+  const BaseRoll = globalThis.Roll;
+  class SystemRoll extends BaseRoll {}
+  BaseRoll.create = formula => new SystemRoll(formula);
+  const result = await f.wounds.rollRandom(f.actor);
+  assert.ok(result.roll instanceof SystemRoll);
+  assert.equal(f.messages.length, 1);
+  assert.match(f.messages[0].content, /class="dice-total">79</);
+  assert.match(f.messages[0].content, /class="dice-formula">1d100</);
+  assert.match(f.messages[0].flavor, /Bell Rung/);
+  assert.equal(f.messages[0].rolls[0], result.roll);
+  assert.equal(f.messages[0].rollMode, "publicroll");
+  assert.deepEqual(f.formulas, ["1d100", "1d4"]);
+});
 
-async function fixture(t, total, locations = {}, migrationVersion = WOUND_MIGRATION_VERSION, effects = []) {
-  const names = ["Hooks", "game", "foundry", "Roll", "ChatMessage", "document"];
-  const previous = new Map(names.map(name => [name, globalThis[name]]));
-  t.after(() => {
-    for (const [name, value] of previous) {
-      if (value === undefined) delete globalThis[name];
-      else globalThis[name] = value;
-    }
+test("repeated rolls on the same location create independent injuries without severity escalation", async t => {
+  const f = await fixture(t, { totals: [79, 79], rolls: [2, 4] });
+  await Promise.all([f.wounds.rollRandom(f.actor), f.wounds.rollRandom(f.actor)]);
+  assert.deepEqual(f.data().injuries.map(({ location, resultKey, durationValue }) => [location, resultKey, durationValue]), [["head", "bellRung", 2], ["head", "bellRung", 4]]);
+  assert.notEqual(f.data().injuries[0].id, f.data().injuries[1].id);
+  assert.equal(f.wounds.worsen, undefined);
+  assert.equal(f.wounds.improve, undefined);
+});
+
+test("a new head wound does not replace a permanent eye injury or worsen it into death", async t => {
+  const f = await fixture(t, { totals: [79], locations: { head: { status: "critical", severityRoll: 9, resultKey: "blinded" } } });
+  await f.wounds.rollRandom(f.actor);
+  assert.deepEqual(f.data().injuries.map(injury => injury.resultKey), ["blinded", "bellRung"]);
+  assert.deepEqual(f.statuses, []);
+});
+
+for (const [total, location] of [
+  [41, "rightArm"], [47, "leftArm"],
+  ...[53, 54, 55, 56, 57, 58].map(total => [total, "body"]),
+  [59, "rightLeg"], [65, "leftLeg"]
+]) {
+  test(`${total} adds ${location} Crippling Pain with only the CON penalty`, async t => {
+    const f = await fixture(t, { totals: [total] });
+    const { injury } = await f.wounds.rollRandom(f.actor);
+    assert.equal(injury.location, location);
+    assert.equal(injury.resultKey, "cripplingPain");
+    assert.deepEqual(f.wounds.getPenaltyChanges(f.actor), [{ key: "system.abilities.con.value", value: "-1", mode: 2 }]);
+    assert.deepEqual(f.formulas, ["1d100"]);
+    assert.deepEqual(f.statuses, []);
+    assert.equal(f.wounds.getOutcome(location, injury.severityRoll).consequence, "-1 CON.");
+    assert.doesNotMatch(f.messages[0].flavor, /drop|prone/i);
+    assert.doesNotMatch(f.wounds.renderList(f.actor), /drop|prone/i);
   });
-
-  const ready = [];
-  const formulas = [];
-  const messages = [];
-  const statuses = [];
-  const writes = [];
-  const settingWrites = [];
-  let data = normalizeCurrentWoundData({ version: 3, locations: {} });
-  Object.assign(data.locations, structuredClone(locations));
-  const actor = {
-    documentName: "Actor", type: "Player", name: "Hero", uuid: "Actor.hero", isOwner: true,
-    system: { abilities: { con: { mod: 0 } } }, effects,
-    getFlag: () => data,
-    async setFlag(_scope, _key, value) {
-      data = structuredClone(value);
-      writes.push(data);
-    },
-    async toggleStatusEffect(id) { statuses.push(id); },
-    async createEmbeddedDocuments(_type, entries) {
-      for (const entry of entries) {
-        const effect = {
-          ...entry,
-          async update(changes) { Object.assign(this, changes); },
-          async delete() { actor.effects.splice(actor.effects.indexOf(this), 1); }
-        };
-        actor.effects.push(effect);
-      }
-    }
-  };
-  const mod = { api: {} };
-  globalThis.Hooks = {
-    on() {},
-    once(name, callback) { if (name === "ready") ready.push(callback); }
-  };
-  globalThis.game = {
-    system: { id: "shadowdark" },
-    user: { id: "gm", isGM: true },
-    users: [{ id: "gm", active: true, isGM: true }],
-    actors: [actor],
-    settings: {
-      get: () => migrationVersion,
-      async set(_scope, key, value) { settingWrites.push({ key, value }); }
-    },
-    modules: new Map([["mk-shadowdark", mod]]),
-    dice3d: {}
-  };
-  globalThis.foundry = undefined;
-  globalThis.Roll = class {
-    constructor(formula) {
-      this.formula = formula;
-      this.terms = [{ faces: Number(formula.match(/^1d(\d+)$/)?.[1]) || 0 }];
-      formulas.push(formula);
-    }
-    async evaluate() {
-      this.total = this.formula === "1d100" ? total : this.formula === "1d4" ? 2 : 15;
-      return this;
-    }
-    async toMessage(message, options) { messages.push({ ...message, ...options }); }
-  };
-  globalThis.ChatMessage = { getSpeaker: ({ actor }) => ({ actor: actor.uuid }) };
-  globalThis.document = { createElement: () => ({
-    innerHTML: "",
-    set textContent(value) { this.innerHTML = String(value); }
-  }) };
-
-  await import(`../scripts/detailed-wounds/detailed-wounds.js?roll-test=${++fixtureId}`);
-  await Promise.all(ready.map(callback => callback()));
-  return { actor, api: mod.api.wounds, formulas, messages, statuses, writes, settingWrites, data: () => data };
 }
 
-test("a d100 scar creates no injury and leaves existing wounds and timers intact", async t => {
-  const f = await fixture(t, 40, {
-    head: { status: "wounded", hits: 1, severityRoll: 3, resultKey: "concussion", durationValue: 2 },
-    rightArm: { status: "critical", hits: 2, severityRoll: 9, resultKey: "lostHand" }
+for (const [total, location, resultKey, ability] of [
+  [85, "body", "rupturedOrgan", "con"], [86, "body", "rupturedOrgan", "con"],
+  [91, "head", "disfigured", "cha"], [92, "head", "disfigured", "cha"],
+  [93, "head", "brainDamage", "int"], [94, "head", "brainDamage", "int"],
+  [95, "head", "ringingEars", "wis"], [96, "head", "ringingEars", "wis"]
+]) {
+  test(`${total} retains its exact permanent result without a location counter`, async t => {
+    const f = await fixture(t, { totals: [total] });
+    const { injury } = await f.wounds.rollRandom(f.actor);
+    assert.equal(injury.location, location);
+    assert.equal(injury.resultKey, resultKey);
+    assert.equal(injury.hits, undefined);
+    assert.equal(injury.history, undefined);
+    assert.deepEqual(f.wounds.getPenaltyChanges(f.actor), [{ key: `system.abilities.${ability}.value`, value: "-1", mode: 2 }]);
   });
-  const before = structuredClone(f.data());
-  const result = await f.api.rollRandom(f.actor);
+}
 
-  assert.deepEqual(f.formulas, ["1d100"]);
-  assert.equal(result.location, null);
-  assert.equal(result.result.outcome.key, "scar");
-  assert.deepEqual(f.data(), before);
-  assert.equal(f.writes.length, 0);
-  assert.equal(f.actor.effects.length, 0);
-  assert.deepEqual(f.statuses, []);
-  assert.match(f.messages[0].flavor, /40: Just a Scar/);
-  assert.equal(f.messages[0].rollMode, "publicroll");
-  assert.equal(result.roll.terms[0].options.appearance.background, "#b71c1c");
-});
-
-test("a single d100 result selects a concussion and rolls only its recovery duration", async t => {
-  const f = await fixture(t, 41);
-  const result = await f.api.rollRandom(f.actor);
-
-  assert.deepEqual(f.formulas, ["1d100", "1d4"]);
-  assert.equal(result.location.key, "head");
-  assert.equal(f.data().locations.head.resultKey, "concussion");
-  assert.equal(f.data().locations.head.durationValue, 2);
-  assert.match(f.messages[0].flavor, /41: Head \/ Concussion/);
-});
-
-test("99 selects a lost left leg and applies the existing consolidated score penalties", async t => {
-  const f = await fixture(t, 99);
-  await f.api.rollRandom(f.actor);
-
-  assert.deepEqual(f.formulas, ["1d100"]);
-  assert.equal(f.data().locations.leftLeg.resultKey, "lostLeg");
-  assert.equal(f.data().locations.leftLeg.severityRoll, 10);
-  assert.deepEqual(f.actor.effects[0].changes.map(({ key, value }) => [key, value]), [
-    ["system.abilities.dex.value", "-2"],
-    ["system.abilities.str.value", "-2"]
-  ]);
-  assert.match(f.messages[0].flavor, /99: Left Leg \/ Lost Leg/);
-});
-
-test("100 selects the fatal head result and applies Dead", async t => {
-  const f = await fixture(t, 100);
-  await f.api.rollRandom(f.actor);
-
-  assert.equal(f.data().locations.head.resultKey, "instantDeath");
-  assert.deepEqual(f.statuses, ["dead"]);
-  assert.deepEqual(f.formulas, ["1d100"]);
-  assert.match(f.messages[0].flavor, /100: Head \/ Instant Death/);
-});
-
-test("a new wound on an injured location retains severity escalation", async t => {
-  const f = await fixture(t, 47, {
-    rightArm: { status: "critical", hits: 2, severityRoll: 9, resultKey: "lostHand" }
-  });
-  await f.api.rollRandom(f.actor);
-
-  assert.equal(f.data().locations.rightArm.resultKey, "lostArm");
-  assert.equal(f.data().locations.rightArm.hits, 3);
-  assert.equal(f.data().locations.head.status, "ok");
-  assert.match(f.messages[0].flavor, /47: Right Arm \/ Lost Arm/);
-});
-
-test("a lower random roll cannot escalate a severe head injury into instant death", async t => {
-  const f = await fixture(t, 41, {
-    head: { status: "critical", hits: 2, severityRoll: 9, resultKey: "lostEye" }
-  });
-  await f.api.rollRandom(f.actor);
-
-  assert.equal(f.data().locations.head.resultKey, "lostEye");
-  assert.equal(f.data().locations.head.hits, 3);
-  assert.deepEqual(f.statuses, []);
-  assert.deepEqual(f.formulas, ["1d100"]);
-  assert.match(f.messages[0].flavor, /41: Head \/ Lost Eye/);
-});
-
-test("internal bleeding and worsening body wounds never trigger a death save", async t => {
-  const f = await fixture(t, 84);
-  await f.api.rollRandom(f.actor);
-  assert.equal(f.data().locations.body.resultKey, "internalOrganBleeding");
-  assert.equal(f.data().locations.body.status, "critical");
-  assert.deepEqual(f.actor.effects[0].changes.map(({ key, value }) => [key, value]), [
-    ["system.abilities.con.value", "-1"]
-  ]);
-  assert.match(f.messages[0].flavor, /Bleeding; -1 CON\./);
-
-  await f.api.worsen(f.actor, "body");
-  assert.equal(f.data().locations.body.severityRoll, 10);
-  assert.equal(f.data().locations.body.resultKey, "internalOrganBleeding");
-  assert.deepEqual(f.formulas, ["1d100"]);
-  assert.deepEqual(f.statuses, []);
-  assert.equal(f.messages.length, 1);
-});
-
-test("lost fingers apply permanent DEX loss and worsen to a lost hand", async t => {
-  const f = await fixture(t, 85);
-  await f.api.rollRandom(f.actor);
-  assert.equal(f.data().locations.rightArm.resultKey, "lostFingers");
-  assert.equal(f.data().locations.rightArm.severityRoll, 11);
-  assert.deepEqual(f.actor.effects[0].changes.map(({ key, value }) => [key, value]), [
-    ["system.abilities.dex.value", "-1"]
-  ]);
-  assert.deepEqual(f.formulas, ["1d100"]);
-  await f.api.rollRandom(f.actor);
-  assert.equal(f.data().locations.rightArm.resultKey, "lostHand");
-});
-
-test("ear damage improves to a broken jaw and worsens to lost teeth without death", async t => {
-  const f = await fixture(t, 89);
-  await f.api.rollRandom(f.actor);
-  assert.equal(f.data().locations.head.resultKey, "earDamage");
-  assert.match(f.messages[0].flavor, /hearing-based WIS/);
-  await f.api.worsen(f.actor, "head");
-  assert.equal(f.data().locations.head.resultKey, "lostTeeth");
-  await f.api.improve(f.actor, "head");
-  assert.equal(f.data().locations.head.resultKey, "earDamage");
-  await f.api.improve(f.actor, "head");
-  assert.equal(f.data().locations.head.resultKey, "brokenJaw");
-  assert.deepEqual(f.statuses, []);
-});
-
-test("the active GM migrates an existing heart wound without rolling a save or applying Dead", async t => {
-  const f = await fixture(t, 41, {
-    body: {
-      status: "destroyed", hits: 1, severityRoll: 10, resultKey: "heart",
-      saveTotal: 5, saveSuccess: false, history: [{ id: "old-heart", note: "Ogre strike" }]
+for (const [total, resultKey, ability] of [[87, "severedTendon", "dex"], [88, "severedTendon", "dex"], [89, "tornMuscle", "str"], [90, "tornMuscle", "str"]]) {
+  for (const [limbRoll, family, label] of [[1, "Leg", "Leg"], [2, "Arm", "Arm"], [3, "Leg", "Foot"], [4, "Arm", "Hand"]]) {
+    for (const [side, prefix] of [[1, "right"], [2, "left"]]) {
+      test(`${total} ${resultKey} limb roll ${limbRoll} selects the ${prefix} ${label} without amputation`, async t => {
+        const f = await fixture(t, { totals: [total], rolls: [limbRoll, side] });
+        const { injury } = await f.wounds.rollRandom(f.actor);
+        assert.equal(injury.location, `${prefix}${family}`);
+        assert.equal(injury.limbRoll, limbRoll);
+        assert.equal(injury.resultKey, resultKey);
+        assert.equal(injury.fingersLost, undefined);
+        assert.equal(f.wounds.get(f.actor).injuries[0].limbRoll, limbRoll);
+        assert.deepEqual(f.wounds.getPenaltyChanges(f.actor), [{ key: `system.abilities.${ability}.value`, value: "-1", mode: 2 }]);
+        assert.deepEqual(f.formulas, ["1d100", "1d4", "1d2"]);
+        assert.match(f.messages[0].flavor, new RegExp(`${prefix === "right" ? "Right" : "Left"} ${label}`));
+        assert.match(f.messages[0].flavor, new RegExp(`Limb roll: ${limbRoll} \\(${label}\\)`));
+        assert.match(f.wounds.renderList(f.actor), new RegExp(`<b>${prefix === "right" ? "Right" : "Left"} ${label}\\.</b>`));
+        const state = deriveWoundFunctionalState(f.data());
+        assert.equal(state.usableHands, 2);
+        assert.equal(state.mobility.restricted, false);
+      });
     }
-  }, 2);
+  }
+}
 
-  assert.equal(f.data().locations.body.resultKey, "internalOrganBleeding");
-  assert.equal(f.data().locations.body.status, "critical");
-  assert.equal(f.data().locations.body.history[0].note, "Ogre strike");
-  assert.deepEqual(f.formulas, []);
-  assert.deepEqual(f.statuses, []);
-  assert.equal(f.writes.length, 1);
-  assert.deepEqual(f.settingWrites, [{ key: "detailedWoundsMigrationVersion", value: WOUND_MIGRATION_VERSION }]);
-  assert.deepEqual(f.actor.effects[0].changes.map(({ key, value }) => [key, value]), [
-    ["system.abilities.con.value", "-1"]
-  ]);
+test("a tendon hand result uses the remaining hand without changing a saved muscle injury", async t => {
+  const saved = { id: "muscle", location: "leftLeg", status: "critical", severityRoll: 14, resultKey: "tornMuscle" };
+  const f = await fixture(t, { totals: [87], rolls: [4], data: { version: 4, injuries: [
+    saved, { id: "missing", location: "rightArm", status: "critical", severityRoll: 9, resultKey: "lostHand" }
+  ] } });
+  await f.wounds.rollRandom(f.actor);
+  assert.deepEqual(f.data().injuries[0], saved);
+  assert.equal(f.data().injuries[2].location, "leftArm");
+  assert.equal(f.data().injuries[2].limbRoll, 4);
+  assert.deepEqual(f.formulas, ["1d100", "1d4"]);
 });
 
-test("the active GM refreshes the saved internal bleeding penalty without rewriting wound history", async t => {
-  const existingEffect = {
-    flags: { "mk-shadowdark": { woundPenalties: true } },
-    changes: [{ key: "system.abilities.con.value", value: "-2", mode: 2 }],
+test("muscle injury on absent feet is reported without rerolling or changing existing injuries", async t => {
+  const f = await fixture(t, { totals: [89], rolls: [3], locations: {
+    rightLeg: { status: "critical", severityRoll: 10, resultKey: "lostLeg" },
+    leftLeg: { status: "critical", severityRoll: 9, resultKey: "lostFoot" }
+  } });
+  const before = f.data();
+  await f.wounds.rollRandom(f.actor);
+  assert.deepEqual(f.data(), before);
+  assert.deepEqual(f.formulas, ["1d100", "1d4"]);
+  assert.match(f.messages[0].flavor, /No eligible limb remains \(Limb roll 3\)/);
+});
+
+for (const total of [71, 76]) {
+  test(`${total} records Shattered for GM gear resolution without applying an actor penalty or deleting equipment`, async t => {
+    const f = await fixture(t, { totals: [total] });
+    const gear = { id: "sword", name: "Sword", system: { equipped: true } };
+    f.actor.items = [gear];
+    f.actor.deleteEmbeddedDocuments = async () => assert.fail("Shattered must not choose and delete equipment automatically");
+    await f.wounds.rollRandom(f.actor);
+    assert.equal(f.injury("body").resultKey, "shattered");
+    assert.equal(f.injury("body").status, "wounded");
+    assert.deepEqual(f.actor.items, [gear]);
+    assert.deepEqual(f.wounds.getPenaltyChanges(f.actor), []);
+    assert.deepEqual(f.damage, []);
+    assert.deepEqual(f.formulas, ["1d100"]);
+    assert.match(f.messages[0].flavor, /One piece of gear you wield is destroyed/);
+    assert.match(f.wounds.renderList(f.actor), /Shattered/);
+  });
+}
+
+test("independent Lingering Wounds share one effect and removing one only removes its own penalty", async t => {
+  const f = await fixture(t, { totals: [83, 84], rolls: [2, 4], hp: 7 });
+  await f.wounds.rollRandom(f.actor);
+  await f.wounds.rollRandom(f.actor);
+  assert.equal(f.actor.effects.length, 1);
+  assert.deepEqual(f.actor.effects[0].changes, [{ key: "system.attributes.hp.max", value: "-6", mode: 2 }]);
+  const [first, second] = f.data().injuries;
+  assert.deepEqual([first.maxHpPenalty, second.maxHpPenalty], [2, 4]);
+  assert.deepEqual(f.formulas, ["1d100", "1d4", "1d100", "1d4"]);
+  assert.match(f.messages[0].flavor, /temporarily reduced by 2/);
+  assert.match(f.messages[1].flavor, /temporarily reduced by 4/);
+  f.wounds.getPenaltyChanges(f.actor);
+  await f.wounds.sync(f.actor);
+  assert.deepEqual(f.formulas, ["1d100", "1d4", "1d100", "1d4"]);
+  await f.wounds.remove(f.actor, first.id);
+  assert.deepEqual(f.data().injuries, [second]);
+  assert.deepEqual(f.actor.effects[0].changes, [{ key: "system.attributes.hp.max", value: "-4", mode: 2 }]);
+  await f.wounds.remove(f.actor, second.id);
+  assert.deepEqual(f.actor.effects, []);
+  assert.deepEqual(f.actor.system.attributes.hp, { value: 7, max: 10 });
+});
+
+test("saved fixed Lingering Wounds keep their existing one-HP reduction as a removable condition", async t => {
+  const f = await fixture(t, { migrationVersion: 10, data: { version: 4, injuries: [
+    { id: "old-lingering", location: "body", status: "critical", severityRoll: 16, resultKey: "lingeringWound" }
+  ] } });
+  assert.equal(f.flags.detailedWounds.injuries[0].maxHpPenalty, 1);
+  assert.deepEqual(f.wounds.getPenaltyChanges(f.actor), [{ key: "system.attributes.hp.max", value: "-1", mode: 2 }]);
+  assert.deepEqual(f.formulas, []);
+  assert.doesNotMatch(f.wounds.renderList(f.actor).match(/<ul class="mk-wounds-list">([\s\S]*?)<\/ul>/)[1], /permanently/);
+  await f.wounds.remove(f.actor, "old-lingering");
+  assert.deepEqual(f.actor.effects, []);
+});
+
+test("the UI is a plain list with location descriptions, no paperdoll, history, or severity controls", async t => {
+  const f = await fixture(t, { totals: [79] });
+  await f.wounds.rollRandom(f.actor);
+  const html = f.wounds.renderList(f.actor);
+  assert.match(html, /<ul class="mk-wounds-list">/);
+  assert.match(html, /<b>Head\.<\/b>/);
+  assert.match(html, /Bell Rung/);
+  assert.match(html, /data-remove-injury=/);
+  assert.doesNotMatch(html, /wound-location|mk-wounds-map|history|marker-|worsen|improve/);
+  globalThis.game.user = { id: "player", isGM: false };
+  assert.doesNotMatch(f.wounds.renderList(f.actor), /data-remove-injury=/);
+});
+
+test("NPCs, players, and disabled settings cannot create or remove injuries", async t => {
+  const f = await fixture(t, { totals: [83] });
+  await f.wounds.rollRandom(f.actor);
+  const before = f.data();
+  globalThis.game.user = { id: "player", isGM: false };
+  assert.equal(await f.wounds.rollRandom(f.actor), null);
+  assert.equal(await f.wounds.remove(f.actor, before.injuries[0].id), false);
+  globalThis.game.user = { id: "gm", isGM: true };
+  f.actor.type = "NPC";
+  assert.equal(await f.wounds.rollRandom(f.actor), null);
+  f.actor.type = "Player";
+  globalThis.game.settings.get = () => false;
+  assert.equal(await f.wounds.rollRandom(f.actor), null);
+  assert.deepEqual(f.data(), before);
+});
+
+for (const [limb, resultKey, family] of [[1, "lostLeg", "Leg"], [2, "lostArm", "Arm"], [3, "lostFoot", "Leg"], [4, "lostFingers", "Arm"]]) {
+  for (const [side, prefix] of [[1, "right"], [2, "left"]]) {
+    test(`Lop ${limb} keeps ${prefix} ${family} in the description and its existing functional effect`, async t => {
+      const f = await fixture(t, { totals: [98], rolls: [limb, side, 3] });
+      const { injury } = await f.wounds.rollRandom(f.actor);
+      assert.equal(injury.location, `${prefix}${family}`);
+      assert.equal(injury.resultKey, resultKey);
+      assert.equal(injury.status, "critical");
+      assert.equal(f.wounds.getOutcome(injury.location, injury.severityRoll).bleeding, undefined);
+      assert.doesNotMatch(f.messages[0].flavor, /bleed/i);
+      assert.doesNotMatch(f.wounds.renderList(f.actor).match(/<ul class="mk-wounds-list">([\s\S]*?)<\/ul>/)[1], /bleed/i);
+      if (limb <= 3) {
+        assert.deepEqual(f.wounds.getPenaltyChanges(f.actor), [
+          { key: "system.abilities.dex.value", value: "-1", mode: 2 },
+          { key: "system.abilities.str.value", value: "-1", mode: 2 },
+          { key: "system.abilities.con.value", value: "-1", mode: 2 }
+        ]);
+        assert.match(f.messages[0].flavor, /-1 CON/);
+      } else {
+        assert.deepEqual(f.wounds.getPenaltyChanges(f.actor), [{ key: "system.abilities.dex.value", value: "-1", mode: 2 }]);
+      }
+      const state = deriveWoundFunctionalState(f.data());
+      assert.equal(state.usableHands, limb === 2 ? 1 : 2);
+      assert.equal(state.mobility.restricted, limb === 1 || limb === 3);
+    });
+  }
+}
+
+test("Lop finger loss still accumulates on the same hand without replacing an unrelated arm injury", async t => {
+  const f = await fixture(t, { totals: [98, 99], rolls: [4, 1, 2, 4, 1, 2], locations: { rightArm: { status: "wounded", severityRoll: 3, resultKey: "cripplingPain" } } });
+  await f.wounds.rollRandom(f.actor);
+  assert.equal(f.wounds.getPenaltyChanges(f.actor).find(change => change.key === "system.abilities.con.value").value, "-1");
+  await f.wounds.rollRandom(f.actor);
+  assert.deepEqual(f.data().injuries.map(injury => injury.resultKey), ["cripplingPain", "lostHand"]);
+  assert.equal(f.wounds.getPenaltyChanges(f.actor).find(change => change.key === "system.abilities.con.value").value, "-2");
+  assert.equal(f.data().injuries[1].fingersLost, 4);
+  assert.equal(deriveWoundFunctionalState(f.data()).usableHands, 1);
+});
+
+test("Lop cannot restore an absent limb and arm loss subsumes hand loss without erasing pain", async t => {
+  const f = await fixture(t, { totals: [98], rolls: [2], data: { version: 4, injuries: [
+    { id: "arm", location: "leftArm", status: "critical", severityRoll: 10, resultKey: "lostArm" },
+    { id: "hand", location: "rightArm", status: "critical", severityRoll: 9, resultKey: "lostHand" },
+    { id: "pain", location: "rightArm", status: "wounded", severityRoll: 3, resultKey: "cripplingPain" }
+  ] } });
+  await f.wounds.rollRandom(f.actor);
+  assert.deepEqual(f.data().injuries.map(injury => injury.resultKey), ["lostArm", "cripplingPain", "lostArm"]);
+  assert.equal(deriveWoundFunctionalState(f.data()).usableHands, 0);
+});
+
+test("saved arm and leg losses refresh stale penalties without rerolls or changing the injuries", async t => {
+  const data = { version: 4, injuries: [
+    { id: "arm", location: "rightArm", status: "critical", severityRoll: 10, resultKey: "lostArm" },
+    { id: "leg", location: "leftLeg", status: "critical", severityRoll: 10, resultKey: "lostLeg" }
+  ] };
+  const effect = {
+    id: "existing-penalties", flags: { "mk-shadowdark": { woundPenalties: true } },
+    changes: [
+      { key: "system.abilities.dex.value", value: "-4", mode: 2 },
+      { key: "system.abilities.str.value", value: "-4", mode: 2 }
+    ],
     async update(changes) { Object.assign(this, changes); }
   };
-  const f = await fixture(t, 41, {
-    body: {
-      status: "critical", hits: 1, severityRoll: 9, resultKey: "internalOrganBleeding",
-      history: [{ id: "old-bleeding", note: "Ogre strike" }]
-    }
-  }, 3, [existingEffect]);
-
+  const f = await fixture(t, { data, migrationVersion: 11, effects: [effect] });
+  assert.deepEqual(f.data(), data);
   assert.equal(f.actor.effects.length, 1);
-  assert.equal(f.actor.effects[0], existingEffect);
-  assert.deepEqual(existingEffect.changes.map(({ key, value }) => [key, value]), [
-    ["system.abilities.con.value", "-1"]
+  assert.equal(f.actor.effects[0].id, "existing-penalties");
+  assert.deepEqual(effect.changes, [
+    { key: "system.abilities.dex.value", value: "-2", mode: 2 },
+    { key: "system.abilities.str.value", value: "-2", mode: 2 },
+    { key: "system.abilities.con.value", value: "-2", mode: 2 }
   ]);
-  assert.equal(f.data().locations.body.history[0].note, "Ogre strike");
-  assert.equal(f.writes.length, 0);
-  assert.deepEqual(f.settingWrites, [{ key: "detailedWoundsMigrationVersion", value: WOUND_MIGRATION_VERSION }]);
   assert.deepEqual(f.formulas, []);
   assert.deepEqual(f.statuses, []);
+  assert.deepEqual(f.settingWrites, [{ key: "detailedWoundsMigrationVersion", value: 12 }]);
+  const state = deriveWoundFunctionalState(f.data());
+  assert.equal(state.usableHands, 1);
+  assert.equal(state.mobility.cannotRun, true);
+});
+
+test("only 100 marks the new result as fatal", async t => {
+  const f = await fixture(t, { totals: [100] });
+  await f.wounds.rollRandom(f.actor);
+  assert.equal(f.data().injuries[0].resultKey, "instantDeath");
+  assert.deepEqual(f.statuses, ["dead"]);
+});
+
+test("the active GM migrates saved conditions once, retaining timers and amputations but dropping history", async t => {
+  const f = await fixture(t, { migrationVersion: 8, locations: {
+    head: { status: "wounded", severityRoll: 3, resultKey: "concussion", durationValue: 2, history: [{ note: "old note" }] },
+    rightArm: { status: "critical", severityRoll: 9, resultKey: "lostHand" }
+  } });
+  assert.equal(f.flags.detailedWounds.version, 4);
+  assert.equal(f.flags.detailedWounds.locations, undefined);
+  assert.equal(f.data().injuries.length, 2);
+  assert.equal(f.injury("head").durationValue, 2);
+  assert.equal(f.injury("head").resultKey, "bellRung");
+  assert.equal(f.injury("head").status, "wounded");
+  assert.equal(f.injury("rightArm").resultKey, "lostHand");
+  assert.equal(f.injury("head").history, undefined);
+  const writes = f.writes.length;
+  await f.wounds.migrateLegacyData();
+  assert.equal(f.writes.length, writes);
 });

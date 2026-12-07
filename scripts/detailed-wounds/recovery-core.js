@@ -85,6 +85,9 @@ function clearedWoundEntry(wound) {
   delete cleared.saveTotal;
   delete cleared.saveSuccess;
   delete cleared.legacy;
+  delete cleared.roundCombatId;
+  delete cleared.roundProcessed;
+  delete cleared.pendingBleed;
   return cleared;
 }
 
@@ -99,17 +102,36 @@ function recoveryStepForKind(kind, { rounds = 0, restDays = 0 } = {}) {
   return 0;
 }
 
+function planRecoveryRounds(rawData, { rounds = 0, combatId = "", fromRound = 0 } = {}) {
+  const first = positiveInteger(fromRound);
+  const last = first + positiveInteger(rounds);
+  const events = new Set();
+  const entries = Array.isArray(rawData?.injuries) ? rawData.injuries.map(wound => [wound.location, wound])
+    : LOCATION_KEYS.map(key => [key, rawData?.locations?.[key]]);
+  for (const [locationKey, wound] of entries) {
+    if (classifyWoundRecovery(locationKey, wound).kind !== RECOVERY_KIND.TEMPORARY_ROUNDS) continue;
+    const start = combatId && wound.roundCombatId === combatId
+      ? Math.max(first, positiveInteger(wound.roundProcessed)) : first;
+    const count = Math.min(positiveInteger(wound.durationValue), Math.max(0, last - start));
+    for (let offset = 1; offset <= count; offset++) events.add(start + offset);
+  }
+  return [...events].sort((left, right) => left - right);
+}
+
 function advanceWoundRecovery(rawData, { rounds = 0, restDays = 0 } = {}) {
   const data = clonePlain(rawData) ?? { version: 3, locations: {} };
-  if (!data.locations || typeof data.locations !== "object" || Array.isArray(data.locations)) {
+  const isList = Array.isArray(data.injuries);
+  if (!isList && (!data.locations || typeof data.locations !== "object" || Array.isArray(data.locations))) {
     data.locations = {};
   }
 
   let changed = false;
   const transitions = [];
 
-  for (const locationKey of LOCATION_KEYS) {
-    const wound = data.locations[locationKey];
+  const entries = isList ? data.injuries.map(wound => [wound.location, wound])
+    : LOCATION_KEYS.map(key => [key, data.locations[key]]);
+  const recoveredIds = new Set();
+  for (const [locationKey, wound] of entries) {
     const classification = classifyWoundRecovery(locationKey, wound);
     const step = recoveryStepForKind(classification.kind, { rounds, restDays });
     const before = positiveInteger(wound?.durationValue);
@@ -122,7 +144,10 @@ function advanceWoundRecovery(rawData, { rounds = 0, restDays = 0 } = {}) {
     if (after === before) continue;
 
     changed = true;
-    if (after === 0) {
+    if (isList) {
+      if (after === 0) recoveredIds.add(wound.id);
+      else wound.durationValue = after;
+    } else if (after === 0) {
       data.locations[locationKey] = clearedWoundEntry(wound);
     } else {
       data.locations[locationKey] = {
@@ -133,6 +158,7 @@ function advanceWoundRecovery(rawData, { rounds = 0, restDays = 0 } = {}) {
 
     transitions.push({
       locationKey,
+      ...(isList ? { injuryId: wound.id } : {}),
       kind: classification.kind,
       outcomeKey: classification.outcome?.key ?? null,
       before,
@@ -141,6 +167,7 @@ function advanceWoundRecovery(rawData, { rounds = 0, restDays = 0 } = {}) {
     });
   }
 
+  if (isList) data.injuries = data.injuries.filter(wound => !recoveredIds.has(wound.id));
   return { data, changed, transitions };
 }
 
@@ -149,5 +176,6 @@ export {
   RECOVERY_KIND,
   advanceWoundRecovery,
   classifyWoundRecovery,
-  getStoredOutcome
+  getStoredOutcome,
+  planRecoveryRounds
 };

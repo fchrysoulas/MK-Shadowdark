@@ -2,7 +2,7 @@
   "id": "mk-shadowdark",
   "title": "MK-Shadowdark",
   "description": "Quality-of-life extras and expansions for the Shadowdark RPG system.",
-  "version": "1.9.36",
+  "version": "1.9.37",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
@@ -96,7 +96,7 @@
     "scripts/dtp/dtp.js",
     "scripts/detailed-wounds/detailed-wounds.js",
     "scripts/detailed-wounds/recovery-runtime.js",
-    "scripts/detailed-wounds/history-runtime.js",
+    "scripts/detailed-wounds/zero-hp-trigger.js",
     "scripts/weapon-upgrades/weapon-upgrades.js",
     "scripts/libs/group-inventory-items.js",
     "scripts/libs/stored-inventory-service.js",
@@ -145,7 +145,6 @@
     "styles/damage-traits.css",
     "styles/detailed-wounds.css",
     "styles/weapon-upgrades.css",
-    "styles/detailed-wounds-history.css",
     "styles/auto-apply-damage.css",
     "styles/sundering.css",
     "styles/brawl.css",
@@ -175,6 +174,6 @@
   ],
   "url": "https://github.com/fchrysoulas/MK-Shadowdark",
   "manifest": "https://github.com/fchrysoulas/MK-Shadowdark/releases/latest/download/module.json",
-  "download": "https://github.com/fchrysoulas/MK-Shadowdark/releases/latest/download/mk-shadowdark.zip",
+  "download": "https://github.com/fchrysoulas/MK-Shadowdark/releases/download/v1.9.37/mk-shadowdark.zip",
   "license": "MIT"
 }

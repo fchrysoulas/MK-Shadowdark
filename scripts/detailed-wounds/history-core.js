@@ -122,7 +122,10 @@ function woundMechanicalSignature(record) {
     status: String(record?.status ?? "ok").toLowerCase(),
     hits: Math.max(0, Math.floor(Number(record?.hits) || 0)),
     severityRoll: Math.max(0, Math.floor(Number(record?.severityRoll) || 0)),
-    resultKey: typeof record?.resultKey === "string" ? record.resultKey : null
+    resultKey: typeof record?.resultKey === "string" ? record.resultKey : null,
+    fingersLost: Math.max(0, Math.floor(Number(record?.fingersLost) || 0)),
+    fingerLossRoll: Math.max(0, Math.floor(Number(record?.fingerLossRoll) || 0)),
+    lopRoll: Math.max(0, Math.floor(Number(record?.lopRoll) || 0))
   });
 }
 

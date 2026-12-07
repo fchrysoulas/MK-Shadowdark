@@ -111,7 +111,8 @@ function woundsSummary(actor) {
   };
   const entries = [];
 
-  for (const [locationId, raw] of Object.entries(locations)) {
+  const records = Array.isArray(data?.injuries) ? data.injuries.map(injury => [injury.location, injury]) : Object.entries(locations);
+  for (const [locationId, raw] of records) {
     const level = normalizeWoundLevel(raw?.status ?? raw?.level);
     if (!hasActiveWoundResult(raw, level)) continue;
 

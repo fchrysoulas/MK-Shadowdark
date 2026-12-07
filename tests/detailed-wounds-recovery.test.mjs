@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import {
   RECOVERY_KIND,
   advanceWoundRecovery,
-  classifyWoundRecovery
+  classifyWoundRecovery,
+  planRecoveryRounds
 } from "../scripts/detailed-wounds/recovery-core.js";
 
 const runtimeUrl = new URL("../scripts/detailed-wounds/recovery-runtime.js", import.meta.url);
@@ -22,9 +23,9 @@ function data(locations = {}) {
   return { version: 3, locations };
 }
 
-test("concussion counts down by combat rounds and clears when its duration expires", () => {
+test("Bell Rung counts down by combat rounds and clears when its duration expires", () => {
   const original = data({
-    head: wound("wounded", 3, "concussion", 2, { history: [{ note: "keep me" }] })
+    head: wound("wounded", 3, "bellRung", 2, { history: [{ note: "keep me" }] })
   });
 
   const first = advanceWoundRecovery(original, { rounds: 1 });
@@ -65,11 +66,11 @@ test("rest-based wounds consume completed rest-days but ignore combat rounds", (
 
 test("permanent and catastrophic outcomes never recover from normal rest or rounds", () => {
   const original = data({
-    head: wound("critical", 8, "lostTeeth", 5),
+    head: wound("critical", 12, "disfigured", 5),
     rightArm: wound("critical", 9, "lostHand", 5),
-    leftArm: wound("destroyed", 10, "lostArm", 5),
+    leftArm: wound("critical", 10, "lostArm", 5),
     rightLeg: wound("critical", 9, "lostFoot", 5),
-    leftLeg: wound("destroyed", 10, "lostLeg", 5),
+    leftLeg: wound("critical", 10, "lostLeg", 5),
     body: wound("critical", 9, "internalOrganBleeding", 5)
   });
 
@@ -80,6 +81,29 @@ test("permanent and catastrophic outcomes never recover from normal rest or roun
   const result = advanceWoundRecovery(original, { rounds: 20, restDays: 20 });
   assert.equal(result.changed, false);
   assert.deepEqual(result.data, original);
+});
+
+test("revised head injuries and torn muscles remain permanent after rest and combat rounds", () => {
+  for (const [location, severityRoll, resultKey] of [
+    ["head", 12, "disfigured"], ["head", 13, "lostTongue"],
+    ["head", 11, "ringingEars"], ["head", 9, "blinded"], ["rightLeg", 14, "tornMuscle"],
+    ["head", 17, "brainDamage"], ["rightLeg", 15, "severedTendon"], ["body", 21, "rupturedOrgan"]
+  ]) {
+    const original = data({ [location]: wound("critical", severityRoll, resultKey, 5) });
+    assert.equal(classifyWoundRecovery(location, original.locations[location]).kind, RECOVERY_KIND.PERMANENT);
+    const advanced = advanceWoundRecovery(original, { restDays: 100, rounds: 100 });
+    assert.equal(advanced.changed, false);
+    assert.deepEqual(advanced.data, original);
+    assert.deepEqual(advanced.transitions, []);
+  }
+});
+
+test("temporary Lingering Wounds remain until the GM removes them, without an invented duration", () => {
+  const original = { version: 4, injuries: [{ id: "lingering", location: "body", status: "critical", severityRoll: 16, resultKey: "lingeringWound", maxHpPenalty: 4 }] };
+  assert.equal(classifyWoundRecovery("body", original.injuries[0]).kind, RECOVERY_KIND.MANUAL);
+  const advanced = advanceWoundRecovery(original, { rounds: 100, restDays: 100 });
+  assert.equal(advanced.changed, false);
+  assert.deepEqual(advanced.data, original);
 });
 
 test("ambiguous wounds without explicit recovery metadata stay under GM control", () => {
@@ -97,7 +121,7 @@ test("ambiguous wounds without explicit recovery metadata stay under GM control"
 
 test("duration outcomes missing a stored roll are not rerolled or guessed", () => {
   const original = data({
-    head: wound("wounded", 3, "concussion"),
+    head: wound("wounded", 3, "bellRung"),
     leftArm: wound("wounded", 7, "brokenArm")
   });
 
@@ -113,7 +137,18 @@ test("runtime uses combat round changes rather than actor HP updates", async () 
   assert.match(source, /isPrimaryActiveGM\(\)/);
   assert.match(source, /elapsedRounds = nextRound - previousRound/);
   assert.doesNotMatch(source, /Hooks\.on\("updateActor"/);
-  assert.doesNotMatch(source, /attributes\.hp/);
+  assert.match(source, /actor\.applyDamage\(pending\.amount\)/);
+  assert.match(source, /pending\.attempted/);
+});
+
+test("round planning respects per-wound anchors and persisted round claims", () => {
+  const original = data({
+    head: wound("wounded", 18, "sandEverywhere", 2, { roundCombatId: "battle", roundProcessed: 5 }),
+    body: wound("critical", 19, "stubbornBleed", 2, { roundCombatId: "battle", roundProcessed: 1 })
+  });
+  assert.deepEqual(planRecoveryRounds(original, { rounds: 6, combatId: "battle", fromRound: 1 }), [2, 3, 6, 7]);
+  assert.deepEqual(planRecoveryRounds(original, { rounds: 1, combatId: "battle", fromRound: 1 }), [2]);
+  assert.deepEqual(planRecoveryRounds(data({ head: original.locations.head }), { rounds: 1, combatId: "battle", fromRound: 4 }), []);
 });
 
 test("MK rest integration explicitly advances one rest-day without coupling to HP amount", async () => {

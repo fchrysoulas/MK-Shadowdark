@@ -1,7 +1,7 @@
 import {
   getWoundOutcome,
-  normalizeCurrentWoundData
 } from "./detailed-wounds-migration.js";
+import { normalizeInjuryListData } from "./injury-list-core.js";
 
 const DEFAULT_BASE_HANDS = 2;
 const UPPER_LIMB_LOCATIONS = Object.freeze(["rightArm", "leftArm"]);
@@ -44,23 +44,27 @@ function createLossRecord(locationKey, wound, outcome) {
 }
 
 function deriveWoundFunctionalState(rawWoundData, { baseHands = DEFAULT_BASE_HANDS } = {}) {
-  const data = normalizeCurrentWoundData(rawWoundData);
+  const data = normalizeInjuryListData(rawWoundData);
   const normalizedBaseHands = normalizeBaseHands(baseHands);
   const upperLimbLosses = [];
   const lowerLimbLosses = [];
 
   for (const locationKey of UPPER_LIMB_LOCATIONS) {
-    const wound = data.locations[locationKey];
+    const candidates = data.injuries.filter(injury => injury.location === locationKey);
+    const wound = candidates.find(injury => getStoredOutcome(locationKey, injury)?.key === "lostArm")
+      ?? candidates.find(injury => UPPER_LIMB_LOSS_KEYS.has(getStoredOutcome(locationKey, injury)?.key));
     const outcome = getStoredOutcome(locationKey, wound);
-    if (outcome && UPPER_LIMB_LOSS_KEYS.has(outcome.key)) {
+    if (outcome) {
       upperLimbLosses.push(createLossRecord(locationKey, wound, outcome));
     }
   }
 
   for (const locationKey of LOWER_LIMB_LOCATIONS) {
-    const wound = data.locations[locationKey];
+    const candidates = data.injuries.filter(injury => injury.location === locationKey);
+    const wound = candidates.find(injury => getStoredOutcome(locationKey, injury)?.key === "lostLeg")
+      ?? candidates.find(injury => LOWER_LIMB_LOSS_KEYS.has(getStoredOutcome(locationKey, injury)?.key));
     const outcome = getStoredOutcome(locationKey, wound);
-    if (outcome && LOWER_LIMB_LOSS_KEYS.has(outcome.key)) {
+    if (outcome) {
       lowerLimbLosses.push(createLossRecord(locationKey, wound, outcome));
     }
   }

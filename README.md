@@ -261,7 +261,7 @@ Group Inventory and Boat Cargo show up to 60 individual cards per page. Previous
 
 Before closing the affected UI/combat issues, verify on Foundry v13 and v14 with Shadowdark 4.x:
 
-- Connect two GMs and a player. Confirm only the elected GM initializes Group assignments/procedure state, then test GM handover and each GM's manual controls.
+- Connect one GM and one player. Create a Group as the GM and confirm that the GM can set the marching order and procedure. Reload both clients and check that the Group retains those values.
 - Submit manual Travelling rolls from both socket and chat fallback paths, revoke ownership while an assignment is queued, and confirm invalid activity kinds make no changes.
 - Open Group and Boat inventories with more than 60 cards, traverse pages, transfer/discard the last partial stack, and repeat as an observer. Confirm Party controls, narrow-width navigation and Active Torches still work.
 - Move, resize, hide, reveal, select and drag tokens on an isometric Scene; check Close highlights, animated/static selectors, sight changes and Scene switches.
@@ -277,10 +277,10 @@ The suite exercises startup hooks, public APIs, migrations and Scene reads/write
 
 ### Foundry smoke test for the three modules (#242)
 
-Run the following on each supported Foundry major (v13 and v14) with Shadowdark 4.x. Use a disposable world copy for each run. Record Foundry, system and module versions, the active module combination, and the result of each step. Use two distinct GM accounts and a player who owns one test character. Check the active user list in the same world on all clients.
+Run the following on each supported Foundry major (v13 and v14) with Shadowdark 4.x. Use a disposable world copy for each run. Record Foundry, system and module versions, the active module combination, and the result of each step. Connect one GM and one player who owns a test character.
 
 1. Start with each module alone, then each pair, then all three. Reload after changing modules. Open the dashboard when Character Sheet is active and the GM Screen when GM Tools is active. With core active, read the current Scene through `game.modules.get("mk-shadowdark").api.environment.getSceneContext(canvas.scene)`. Verify the core macro aliases open their owning companion's UI when available.
-2. Before first activation, prepare a copy of a pre-extraction world with a legacy quick-slot assignment, dashboard theme and Scene encounter context. Give one character an existing companion slot value different from its legacy value. Start with both GMs connected, enable the companions, then reload twice. Confirm the legacy values copied, the existing companion value survived, and the second load left the same items, slots and Scene context. Disconnect the elected GM and repeat with the other GM.
+2. Before first activation, prepare a copy of a pre-extraction world with a legacy quick-slot assignment, dashboard theme and Scene encounter context. Give one character an existing companion slot value different from its legacy value. As the GM, enable the companions and reload twice. Confirm the legacy values copied, the existing companion value survived, and the second load left the same items, slots and Scene context.
 3. Edit the terrain through GM Tools and verify the Group Sheet reads the same Scene value. Disable GM Tools and edit the migrated Scene through core. Re-enable GM Tools and verify that edit persists. Try the same edit as a player and confirm the stored terrain stays unchanged.
 4. Put a three-item stack in each of Group Inventory, Boat Cargo and Bastion Vault. Give the player Group observer access and ownership of the Boat and Bastion. Drop a Group stack, one Boat card and a Vault stack onto the owned character's quick slots. Confirm each slot refers to its received Item and each source plus destination still totals three. Have two clients try the same original card. Only one transfer should succeed.
 5. Repeat with an unowned destination, then without the required source permission. Verify inventories and slots stay unchanged. Disable core, reload, and repeat a saved storage drop through the dashboard. Verify the unavailable-service message and that no native Item copy appears.

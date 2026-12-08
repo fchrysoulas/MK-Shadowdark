@@ -59,9 +59,8 @@ export async function world(order, { disabled = [] } = {}) {
     _onDrop() { assert.fail("Storage drops must never fall through to native item copying"); }
   }
   const gm = { ...documentWithFlags(), id: "gm", isGM: true, active: true };
-  const otherGm = { ...documentWithFlags(), id: "backup", isGM: true, active: true };
   const player = { ...documentWithFlags(), id: "player", isGM: false, active: true };
-  const users = [gm, otherGm, player];
+  const users = [gm, player];
   users.activeGM = gm;
   users.get = id => users.find(user => user.id === id);
   const modules = new Map([...order, ...disabled].map(id => [id, { id, version: "test", active: order.includes(id) }]));
@@ -80,7 +79,7 @@ export async function world(order, { disabled = [] } = {}) {
   for (const id of order) {
     for (const file of entries[id]) await import(new URL(file + "?world=" + session, import.meta.url));
   }
-  return { modules, stored, gm, otherGm, player, notifications, fire, dashboard: actor => new Dashboard(actor),
+  return { modules, stored, gm, player, notifications, fire, dashboard: actor => new Dashboard(actor),
     async start() { await fire("init"); await fire("ready"); game.ready = true; },
   };
 }

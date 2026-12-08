@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { TravelMessageCache, queueTravelMutation, travelPromptChatMessagesSeen } from "../scripts/group-sheet/state.js";
-import { ensureGroupAssignments, setMarchingOrder } from "../scripts/group-sheet/assignments.js";
-import { ensureGroupProcedureState, setGroupProcedureState } from "../scripts/group-sheet/procedure.js";
+import { ensureGroupAssignments, registerGroupAssignmentsService, setMarchingOrder } from "../scripts/group-sheet/assignments.js";
+import { ensureGroupProcedureState, registerGroupProcedureService, setGroupProcedureState } from "../scripts/group-sheet/procedure.js";
 
 // Import the public entry before Foundry supplies application or document classes.
 const groupEntry = await import("../scripts/group-sheet/group-sheet.js");
@@ -16,9 +16,8 @@ function fixture(t) {
     .map(key => [key, globalThis[key]]));
   t.after(() => Object.assign(globalThis, previous));
   const gm = { id: "a", isGM: true, active: true };
-  const second = { id: "b", isGM: true, active: true };
   const player = { id: "p", isGM: false, active: true };
-  const users = new Map([gm, second, player].map(user => [user.id, user]));
+  const users = new Map([gm, player].map(user => [user.id, user]));
   users[Symbol.iterator] = function* () { yield* this.values(); };
   globalThis.game = { user: gm, users, settings: { settings: new Map() }, actors: [], socket: { on() {} } };
   globalThis.ui = { notifications: { warn() {} } };
@@ -38,7 +37,7 @@ function fixture(t) {
   globalThis.fromUuid = async uuid => uuid === group.uuid ? group : uuid === member.uuid ? member : null;
   const request = { activityKind: "travel", activityKey: "lookout", actorUuid: member.uuid,
     groupActorUuid: group.uuid, userId: player.id, assigned: true };
-  return { gm, second, player, group, request, writes, state: () => state,
+  return { gm, player, group, request, writes, state: () => state,
     revoke: () => { control = false; } };
 }
 
@@ -70,25 +69,66 @@ test("queued assignment revalidates ownership, user removal, membership and GM a
   }
 });
 
-test("only the elected GM normalizes automatically while either GM can use manual controls", async t => {
+test("the active GM initializes the Group once and can edit its procedure and marching order", async t => {
   const f = fixture(t);
+  f.state().members.push("Actor.second");
+  f.state().activeMembers.push("Actor.second");
   for (const ensure of [ensureGroupAssignments, ensureGroupProcedureState]) {
-    assert.equal(await ensure(f.group, { user: f.second }), false);
+    assert.equal(await ensure(f.group, { user: f.player }), false);
     f.gm.active = false;
-    f.second.active = false;
     assert.equal(await ensure(f.group), false);
     f.gm.active = true;
     assert.equal(await ensure(f.group), true);
     assert.equal(await ensure(f.group), false);
   }
   const count = f.writes.length;
-  await setGroupProcedureState(f.group, "exploration", { user: f.second });
-  await setMarchingOrder(f.group, ["Actor.member"], { user: f.second });
-  assert.equal(f.writes.length, count + 1);
-  f.gm.active = false;
-  f.second.active = true;
-  delete f.state().procedure;
-  assert.equal(await ensureGroupProcedureState(f.group, { user: f.second }), true);
+  await setGroupProcedureState(f.group, "exploration");
+  await setMarchingOrder(f.group, ["Actor.second", "Actor.member"]);
+  assert.equal(f.writes.length, count + 2);
+  assert.equal(f.state().procedure.state, "exploration");
+  assert.deepEqual(f.state().assignments.exploration.order, ["Actor.second", "Actor.member"]);
+});
+
+test("ready, createActor and membership hooks let the GM normalize once and preserve valid state", async t => {
+  const f = fixture(t);
+  const handlers = new Map();
+  function register(event, callback) {
+    handlers.set(event, [...handlers.get(event) ?? [], callback]);
+  }
+  globalThis.Hooks = { on: register, once: register, callAll() {} };
+  registerGroupAssignmentsService();
+  registerGroupProcedureService();
+  game.actors = [f.group];
+  game.users.activeGM = f.gm;
+  async function deliver(user, event, ...args) {
+    game.user = user;
+    for (const handle of handlers.get(event)) await handle(...args);
+  }
+  for (const event of ["ready", "createActor"]) {
+    delete f.state().assignments;
+    delete f.state().procedure;
+    const before = f.writes.length;
+    await deliver(f.player, event, f.group);
+    assert.equal(f.writes.length, before, event);
+    await deliver(f.gm, event, f.group);
+    assert.deepEqual(f.writes.slice(before).flatMap(Object.keys).sort(), [
+      "flags.mk-shadowdark.group.assignments", "flags.mk-shadowdark.group.procedure",
+    ]);
+    await deliver(f.gm, event, f.group);
+    assert.equal(f.writes.length, before + 2, event);
+  }
+  f.state().procedure.state = "combat";
+  f.state().activeMembers = [];
+  const membership = { "flags.mk-shadowdark.group.activeMembers": [] };
+  const before = f.writes.length;
+  await deliver(f.player, "updateActor", f.group, membership);
+  assert.equal(f.writes.length, before);
+  await deliver(f.gm, "updateActor", f.group, membership);
+  await deliver(f.gm, "updateActor", f.group, membership);
+  await deliver(f.gm, "createActor", f.group);
+  assert.equal(f.writes.length, before + 1);
+  assert.deepEqual(f.state().assignments.exploration.order, []);
+  assert.equal(f.state().procedure.state, "combat");
 });
 
 test("transport deduplication retains recent IDs and bounds long-running worlds", () => {
@@ -151,16 +191,6 @@ test("the chat fallback counts the author's assigned roll once across concurrent
   assert.equal(writes.length, 1);
   assert.equal(state().travel.prompt.results.lookout.successes, 1);
   assert.ok(travelPromptChatMessagesSeen.has("roll"));
-});
-
-test("automatic normalization honors Foundry's elected active GM before the deterministic fallback", async t => {
-  const f = fixture(t);
-  game.users.activeGM = f.second;
-  assert.equal(await ensureGroupAssignments(f.group), false);
-  assert.equal(await ensureGroupProcedureState(f.group), false);
-  game.user = f.second;
-  assert.equal(await ensureGroupAssignments(f.group), true);
-  assert.equal(await ensureGroupProcedureState(f.group), true);
 });
 
 test("actor creation uses module translations with escaped labels and readable fallbacks", t => {

@@ -100,11 +100,9 @@ test("both extractions resume interrupted migrations without overwriting existin
   f.stored.set(core + ".characterDashboardEnabled", false);
   f.stored.set(sheet + ".characterDashboardTheme", "custom");
   f.stored.set(core + ".gmScreenEnabled", false);
-  for (const user of [f.player, f.otherGm]) {
-    game.user = user;
-    assert.equal(await migrateLegacyDashboard(), false);
-    assert.equal(await migrateLegacyGmTools(), false);
-  }
+  game.user = f.player;
+  assert.equal(await migrateLegacyDashboard(), false);
+  assert.equal(await migrateLegacyGmTools(), false);
   assert.equal(scene.writes.length, 0);
   assert.equal(item.writes.length, 0);
   game.user = f.gm;

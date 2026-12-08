@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { handleStoredInventoryRequest, receiveStoredInventoryResult } from "../../scripts/libs/stored-inventory-service.js";
+import { handleGroupInventoryTransferRequest, receiveGroupInventoryTransfer } from "../../scripts/libs/group-inventory-transfer.js";
 
 let sequence = 0;
 
@@ -22,18 +23,22 @@ export function installStoredInventoryTransport() {
   globalThis.ChatMessage = {
     async create(data) {
       const author = session.user;
+      const group = Boolean(data.flags["mk-shadowdark"].groupInventoryTransfer);
+      const key = group ? "groupInventoryTransfer" : "storedInventoryTransfer";
+      const handle = group ? handleGroupInventoryTransferRequest : handleStoredInventoryRequest;
+      const receive = group ? receiveGroupInventoryTransfer : receiveStoredInventoryResult;
       const message = {
         id: `storage-request-${++sequence}`, timestamp: Date.now(), author,
         flags: structuredClone(data.flags),
         getFlag(scope, key) { return this.flags[scope]?.[key]; },
         async update(changes) {
-          this.flags["mk-shadowdark"].storedInventoryTransfer = changes["flags.mk-shadowdark.storedInventoryTransfer"];
-          contexts.run(author, () => receiveStoredInventoryResult(this, changes, {}, gm.id));
+          this.flags["mk-shadowdark"][key] = changes["flags.mk-shadowdark." + key];
+          contexts.run(author, () => receive(this, changes, {}, gm.id));
         },
       };
       messages.push(message);
       queueMicrotask(() => {
-        void contexts.run(gm, () => handleStoredInventoryRequest(message));
+        void contexts.run(gm, () => handle(message));
       });
       return message;
     },

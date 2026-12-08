@@ -267,7 +267,24 @@ Before closing the affected UI/combat issues, verify on Foundry v13 and v14 with
 - Move, resize, hide, reveal, select and drag tokens on an isometric Scene; check Close highlights, animated/static selectors, sight changes and Scene switches.
 - Open native and custom configuration menus with a translated locale, then preview/copy the Support report with companions enabled, disabled and unavailable.
 
-The remaining cross-repository API and integration-test work is tracked in issues #241 and #242. GM Screen chat-history caching (#238) belongs to MK-SD-GM-Tools. Cleanup issue #239 remains deferred: the reference audit still finds compatibility readers and active Paper Chat artwork, and saved world/theme asset references must be checked before deleting assets.
+Cross-repository integration testing is tracked in issue #242. GM Screen chat-history caching (#238) belongs to MK-SD-GM-Tools. Cleanup issue #239 remains deferred: the reference audit still finds compatibility readers and active Paper Chat artwork, and saved world/theme asset references must be checked before deleting assets.
+
+### Companion API contract
+
+MK-Shadowdark installs `characterSheetIntegration` and `gmToolsIntegration` on its module API during Foundry's `ready` hook. Each bridge declares numeric `contractVersion: 1` and a `capabilities` array of strings. The manifest supplies the separate release version. A companion looks up the current bridge on each operation, checks the version and advertised capability, then checks the requested method. A missing, disabled, undeclared or incompatible bridge uses the fallbacks below. Enable or update the participating modules together and reload Foundry to restore shared services.
+
+Core v1.9.38 ships contract 1. After startup, each compatible companion exposes numeric `api.supportedCoreContractVersion` on its own module record. GMs can check the connection in **Game Settings → MK-Shadowdark → Support report**. A core capability can be ready even when its companion is disabled.
+
+| Bridge and capability | Operations and results | Fallback |
+| --- | --- | --- |
+| Character Sheet · `equipment` | On `equipment`, `isArmor`, `isWeapon`, `isShield`, `isEquipped` and `isStashed` return booleans for an Item. `collectPropertyNames(item)` returns a list of names. `getItemHandUse(item)` returns hand-use details or `null`. | Standalone equipment rules. |
+| Character Sheet · `sharedInventory`, `vaultTransfer` | On `inventory`, `transferGroupInventoryItemToActor(actor, dropData)` and `transferVaultItemToActor(actor, dropData)` resolve to the received Item or `null`. Await the transfer before assigning a slot. | Reject the storage drop and display the recovery action. |
+| Character Sheet · `wounds` | `wounds.get(actor)` reads wound state, `wounds.open(actor)` opens the board, and optional `getOutcome(location, roll)` supplies outcome details. The service becomes available when Detailed Wounds initializes. | Hide wound controls and markers. |
+| GM Tools · `group` | `isGroupActor(actor)` returns a boolean. `getGroupData(actor)` and `getGroupAssignments(actor)` return roster and assignment data. `resolveActorFromUuid(uuid)` resolves to an Actor or `null`. | Read saved flags and local documents. Standalone party views use Player actors. |
+| GM Tools · `memberStatus`, `encounterData` | `buildGroupMemberStatus(actor)` returns a status summary. `encounterMessageData(message)` reads encounter data or returns `null`. | Build status locally and read saved encounter flags. |
+| GM Tools · `encounterActions` | `rerollEncounterField(message, field)` and `rerollEntireEncounter(message)` resolve to encounter data. `revealEncounterMessage(message, data?)` resolves to a public ChatMessage. `stageEncounterMessage(message)` resolves to the staging result. Actions can return `null`. | Warn and return `null`. |
+
+Existing macros can still access `characterDashboard`, `gmScreen`, `sourceTables` and `timePasses` through the core API when their owning module is active and ready.
 
 See [CHANGELOG.md](CHANGELOG.md) for release details and [GitHub Issues](https://github.com/fchrysoulas/MK-Shadowdark/issues) for bug reports.
 

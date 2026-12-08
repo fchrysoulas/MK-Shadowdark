@@ -1,58 +1,103 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import vm from "node:vm";
 
 const english = JSON.parse(readFileSync(new URL("../lang/en.json", import.meta.url), "utf8"));
+const scope = "mk-shadowdark";
+let sequence = 0;
 
-function registerSettings(source, translations = english) {
+async function registerSettings({ translations = {}, native = false } = {}) {
   const definitions = new Map(), menus = new Map(), stored = new Map();
-  const context = {
-    console: { log() {}, warn() {} }, Boolean, String, Number,
-    Hooks: { once: (_name, callback) => callback() },
-    foundry: { appv1: { api: { FormApplication: class { static defaultOptions = {}; } } },
-      utils: { mergeObject: (target, changes) => ({ ...target, ...changes }) } },
-    game: { i18n: { localize: key => translations[key] ?? key, lang: "en" }, modules: new Map(),
-      settings: { settings: definitions,
-        register: (scope, key, value) => definitions.set(`${scope}.${key}`, value),
-        registerMenu: (_scope, key, value) => menus.set(key, value),
-        get: (scope, key) => stored.get(`${scope}.${key}`) ?? definitions.get(`${scope}.${key}`)?.default,
-        set: async (scope, key, value) => stored.set(`${scope}.${key}`, value),
-      },
+  const localize = key => translations[key] ?? english[key] ?? key;
+  globalThis.Hooks = { once: (name, callback) => { if (name === "init") callback(); } };
+  globalThis.foundry = {
+    appv1: { api: { FormApplication: native ? undefined : class { static defaultOptions = {}; } } },
+    utils: { mergeObject: (target, changes) => ({ ...target, ...changes }) },
+  };
+  globalThis.game = {
+    i18n: { localize, lang: "en", format: (key, args) => localize(key).replace(/{(\w+)}/g, (_, field) => args[field]) },
+    modules: new Map(), tables: [{ uuid: "RollTable.weather", name: "MK_SHADOWDARK.settings.save" }],
+    settings: {
+      settings: definitions,
+      register: (id, key, value) => definitions.set(id + "." + key, value),
+      registerMenu: (_id, key, value) => menus.set(key, value),
+      get: (id, key) => stored.get(id + "." + key) ?? definitions.get(id + "." + key)?.default,
+      set: async (id, key, value) => stored.set(id + "." + key, value),
     },
   };
-  // The secondary registry's two imported defaults only initialize hidden compatibility storage.
-  vm.runInNewContext(source.replace(/^import[\s\S]*?from "[^"]+";\s*/, ""), { ...context, DEFAULT_PROFILE_ID: "default", DEFAULT_PROFILES: [], getSupportReportMenuDefinition: () => null });
+  for (const name of ["settings", "feature-settings"]) {
+    await import(new URL("../scripts/libs/" + name + ".js?test=" + sequence++, import.meta.url));
+  }
   return { definitions, menus, stored };
 }
 
-for (const name of ["settings", "feature-settings"]) {
-  const source = readFileSync(new URL(`../scripts/libs/${name}.js`, import.meta.url), "utf8");
-  test(`${name} localizes native and custom configuration without changing stored identifiers or values`, async () => {
-    const runtime = registerSettings(source);
-    for (const [key, definition] of runtime.definitions) {
-      assert.ok(Object.hasOwn(english, definition.name), `${key} has a name translation`);
-      if (definition.hint) assert.ok(Object.hasOwn(english, definition.hint), `${key} has a hint translation`);
-      assert.ok(["world", "client"].includes(definition.scope));
+test("all registered settings, static choices and configuration menus have English catalog entries", async () => {
+  const { definitions, menus } = await registerSettings();
+  for (const [id, setting] of definitions) {
+    for (const key of [setting.name, setting.hint, ...Object.values(setting.choices ?? {})].filter(Boolean)) {
+      assert.ok(english[key]?.trim(), id + " lacks a translation for " + key);
     }
-    for (const menu of runtime.menus.values()) {
-      assert.ok(Object.hasOwn(english, menu.name));
-      const form = new menu.type();
-      const data = form.getData();
-      assert.ok(data.title && !data.title.startsWith("MK_SHADOWDARK."));
-      assert.ok(!data.hint.startsWith("MK_SHADOWDARK."));
-      for (const section of data.sections) {
-        assert.ok(!section.title.startsWith("MK_SHADOWDARK."));
-        for (const setting of section.settings) {
-          assert.ok(!setting.name.startsWith("MK_SHADOWDARK."));
-          assert.ok(!setting.hint.startsWith("MK_SHADOWDARK."));
-          for (const option of setting.options) assert.ok(!option.label.startsWith("MK_SHADOWDARK."));
-        }
+    assert.ok(["world", "client"].includes(setting.scope));
+  }
+  assert.ok(menus.has("supportReport"));
+  for (const [id, menu] of menus) {
+    for (const key of [menu.name, menu.hint, menu.label]) assert.ok(english[key]?.trim(), id + ": " + key);
+    if (id === "supportReport") continue;
+    const data = new menu.type().getData();
+    for (const section of data.sections) {
+      const fields = [data.title, data.hint, section.title];
+      for (const setting of section.settings) {
+        fields.push(setting.name, setting.hint, ...setting.options.filter(o => o.value !== "RollTable.weather").map(o => o.label));
       }
+      for (const text of fields) assert.doesNotMatch(text, /MK_SHADOWDARK\./);
     }
-    const translated = registerSettings(source, new Proxy(english, { get: (target, key) => target[key] ? "Translated " + target[key] : undefined }));
-    for (const menu of translated.menus.values()) assert.match(new menu.type().getData().title, /^Translated /);
-    assert.deepEqual([...translated.definitions.keys()], [...runtime.definitions.keys()]);
-    for (const [key, definition] of runtime.definitions) assert.deepEqual(translated.definitions.get(key).default, definition.default);
-  });
-}
+  }
+});
+
+test("native and custom forms use translated labels and retain stored values", async () => {
+  const translations = {
+    "MK_SHADOWDARK.menus.windowTitle": "{feature} — configuración",
+    "MK_SHADOWDARK.menus.groupSheet.title": "Grupo",
+    "MK_SHADOWDARK.menus.morale.title": "Moral",
+    "MK_SHADOWDARK.menus.groupSheet.hint": "Configurar el grupo.",
+    "MK_SHADOWDARK.menus.sections.general": "Generalidades",
+    "MK_SHADOWDARK.settings.enableGroupActors.name": "Grupo: activar fichas",
+    "MK_SHADOWDARK.settings.enableGroupActors.hint": "Mostrar las fichas del grupo.",
+    "MK_SHADOWDARK.settings.moraleVisibility.name": "Moral | Tirada: visibilidad",
+    "MK_SHADOWDARK.settings.selectRollTable": "Elegir una tabla",
+    "MK_SHADOWDARK.settings.save": "Guardar",
+    "MK_SHADOWDARK.sheetTheme.light": "Claro",
+  };
+  const native = await registerSettings({ translations, native: true });
+  assert.equal(native.menus.size, 0);
+  const def = native.definitions.get(scope + ".enableGroupActors");
+  assert.equal(def.config, true);
+  assert.equal(game.i18n.localize(def.name), "Grupo: activar fichas");
+  const { menus, definitions, stored } = await registerSettings({ translations });
+  for (const [id, setting] of definitions) {
+    const original = native.definitions.get(id);
+    assert.deepEqual([setting.name, setting.scope, setting.default], [original.name, original.scope, original.default]);
+  }
+  stored.set(scope + ".groupSheetWeatherTemperatureTable", "RollTable.weather");
+  const menu = menus.get("groupSheetSettings");
+  const form = new menu.type();
+  const data = form.getData();
+  assert.equal(menu.type.defaultOptions.title, "Grupo — configuración");
+  assert.equal(data.hint, "Configurar el grupo.");
+  assert.equal(data.sections[0].title, "Generalidades");
+  const settings = new Map(data.sections.flatMap(section => section.settings.map(s => [s.key, s])));
+  assert.equal(settings.get("enableGroupActors").name, "Grupo: activar fichas");
+  assert.equal(settings.get("enableGroupActors").hint, "Mostrar las fichas del grupo.");
+  assert.equal(settings.get("groupSheetTheme").options.find(o => o.value === "light").label, "Claro");
+  assert.deepEqual(settings.get("groupSheetWeatherTemperatureTable").options, [
+    { value: "", label: "Elegir una tabla", selected: false },
+    { value: "RollTable.weather", label: "MK_SHADOWDARK.settings.save", selected: true },
+  ]);
+  const morale = menus.get("moraleSettings");
+  assert.equal(morale.type.defaultOptions.title, "Moral — configuración");
+  const moraleForm = new morale.type();
+  const rows = moraleForm.getData().sections[0].settings;
+  assert.equal(rows.find(s => s.key === "moraleVisibility").name, "Tirada: visibilidad");
+  await moraleForm._updateObject(null, Object.fromEntries(rows.map(s => [s.key, s.value])));
+  assert.equal(stored.get(scope + ".moraleVisibility"), definitions.get(scope + ".moraleVisibility").default);
+});

@@ -74,6 +74,7 @@
     ]
   },
   "esmodules": [
+    "scripts/libs/settings-localization.js",
     "scripts/libs/settings.js",
     "scripts/libs/retired-settings.js",
     "scripts/libs/legacy-encounter-settings.js",

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import vm from "node:vm";
 import { bindSheetThemeToggle, getSheetTheme, toggleSheetTheme } from "../scripts/libs/sheet-themes.js";
 
 const translations = JSON.parse(readFileSync(new URL("../lang/en.json", import.meta.url), "utf8"));
@@ -80,13 +79,11 @@ test("observers can use the theme button while editing controls remain disabled"
   assert.equal(button.disabled, false, "A native form's indexed input must not replace the form root");
 });
 
-test("shared settings register separate client themes and refresh open actor sheets on change", () => {
+test("shared settings register separate client themes and refresh open actor sheets on change", async t => {
   const registered = new Map();
   let init;
   const renders = [];
   const context = {
-    console, Boolean, Number, String,
-    getSupportReportMenuDefinition: () => null,
     Hooks: { once(event, callback) { assert.equal(event, "init"); init = callback; } },
     game: {
       i18n: { localize: key => translations[key] ?? key },
@@ -103,9 +100,15 @@ test("shared settings register separate client themes and refresh open actor she
       other: { render() { assert.fail("Non-actor applications should not refresh"); } },
     } },
   };
-  const settingsSource = readFileSync(new URL("../scripts/libs/settings.js", import.meta.url), "utf8")
-    .replace(/^import \{ getSupportReportMenuDefinition \} from [^\n]+;\s*/, "");
-  vm.runInNewContext(settingsSource, context);
+  for (const [key, value] of Object.entries(context)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    globalThis[key] = value;
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else delete globalThis[key];
+    });
+  }
+  await import("../scripts/libs/settings.js");
   init();
   assert.equal(registered.has("mk-shadowdark.boatSheetTheme"), false);
   for (const key of ["groupSheetTheme", "bastionSheetTheme"]) {

@@ -2,6 +2,7 @@ import {
   DEFAULT_PROFILE_ID,
   DEFAULT_PROFILES
 } from "../group-sheet/encounters/constants.js";
+import { featureWindowTitle, localize, settingLabel } from "./settings-localization.js";
 
 const MODULE_ID = "mk-shadowdark";
 const FEATURE_SETTINGS_TEMPLATE = `modules/${MODULE_ID}/templates/feature-settings.hbs`;
@@ -47,8 +48,6 @@ function registerSetting(key, definition) {
   });
 }
 
-function localize(value) { return globalThis.game?.i18n?.localize?.(value) ?? String(value ?? ""); }
-
 function settingDescriptor(key) {
   const definition = game.settings.settings.get(`${MODULE_ID}.${key}`);
   if (!definition) return null;
@@ -59,7 +58,7 @@ function settingDescriptor(key) {
   const isSelect = Boolean(choices && Object.keys(choices).length);
   return {
     key,
-    name: localize(definition.name ?? key).replace(/^.*?(?:\s\|\s|:\s*)/, ""),
+    name: settingLabel(definition.name ?? key),
     hint: localize(definition.hint ?? ""),
     value,
     isBoolean,
@@ -92,7 +91,7 @@ function registerMenus() {
       static get defaultOptions() {
         return foundry.utils.mergeObject(super.defaultOptions, {
           id: `${MODULE_ID}-${feature.key}-settings`,
-          title: `MK-Shadowdark | ${localize(feature.title)}`,
+          title: featureWindowTitle(feature.title),
           template: FEATURE_SETTINGS_TEMPLATE,
           width: 680,
           height: "auto",

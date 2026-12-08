@@ -1,4 +1,5 @@
 import { getSupportReportMenuDefinition } from "../support-report/support-report.js";
+import { featureWindowTitle, localize, settingLabel } from "./settings-localization.js";
 
 (() => {
   const MODULE_ID = "mk-shadowdark";
@@ -291,21 +292,14 @@ import { getSupportReportMenuDefinition } from "../support-report/support-report
     });
   }
 
-  function localize(value) {
-    return game.i18n?.localize?.(value) ?? String(value ?? "");
-  }
-
-  function settingLabel(setting) {
-    const name = localize(setting.name);
-    return name.replace(/^.*?(?:\s\|\s|:\s*)/, "");
-  }
-
   function settingDescriptor(key) {
     const setting = game.settings.settings.get(`${MODULE_ID}.${key}`);
     if (!setting) return null;
 
     const value = game.settings.get(MODULE_ID, key);
-    const choices = typeof setting.choices === "function" ? setting.choices() : setting.choices;
+    // Dynamic choices supply display text, including world document names.
+    const dynamicChoices = typeof setting.choices === "function";
+    const choices = dynamicChoices ? setting.choices() : setting.choices;
     const isBoolean = setting.type === Boolean;
     const isNumber = setting.type === Number;
     const isColor = ["tokenEquipmentHeldBorderColor", "tokenEquipmentQuickdrawBorderColor"].includes(key);
@@ -313,14 +307,14 @@ import { getSupportReportMenuDefinition } from "../support-report/support-report
     const options = isSelect
       ? Object.entries(choices).map(([optionValue, optionLabel]) => ({
           value: optionValue,
-          label: localize(optionLabel),
+          label: dynamicChoices ? optionLabel : localize(optionLabel),
           selected: String(optionValue) === String(value)
         }))
       : [];
 
     return {
       key,
-      name: settingLabel(setting),
+      name: settingLabel(setting.name),
       hint: localize(setting.hint),
       value,
       isBoolean,
@@ -357,7 +351,7 @@ import { getSupportReportMenuDefinition } from "../support-report/support-report
     static get defaultOptions() {
       return foundry.utils.mergeObject(super.defaultOptions, {
         id: `${MODULE_ID}-${this.feature.key}-settings`,
-        title: `${MODULE_ID} | ${localize(this.feature.title)}`,
+        title: featureWindowTitle(this.feature.title),
         template: FEATURE_SETTINGS_TEMPLATE,
         width: this.feature.width ?? 680,
         height: this.feature.height ?? "auto",

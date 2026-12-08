@@ -1,4 +1,4 @@
-import { MODULE_ID, SUBMODULE, SHEET_ID } from "./constants.js";
+import { MODULE_ID, SUBMODULE } from "./constants.js";
 import { registerBastionSheet } from "../bastion-sheet/registration.js";
 import { createGroupActor, getGroupSheetClass } from "./sheet.js";
 import { getSettingValue } from "./group-settings.js";
@@ -44,6 +44,14 @@ function registerGroupSheet() {
     types: ["Player"],
     makeDefault: false,
     label: "MK-Shadowdark: Group Sheet",
+  }));
+  // Foundry derives the registry key from the class name. Older Group actors saved this name.
+  completeRegistration("legacySheet", () => ActorsCollection.registerSheet(MODULE_ID, class SDXGroupSheet extends MKGroupSheet {}, {
+    types: ["Player"],
+    makeDefault: false,
+    canBeDefault: false,
+    canConfigure: false,
+    label: "MK-Shadowdark: Group Sheet (legacy)",
   }));
 
   const dialogReady = patchActorCreateDialog();

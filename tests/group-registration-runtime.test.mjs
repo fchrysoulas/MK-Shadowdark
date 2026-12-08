@@ -234,7 +234,7 @@ test("registration safely defers absent APIs and retries a partial failure witho
   assert.throws(() => registerGroupSheet(), /transient hook failure/);
   assert.equal(registerGroupSheet(), true);
   assert.equal(registerGroupSheet(), true);
-  assert.equal(sheets.length, 2);
+  assert.equal(sheets.length, 3);
   assert.equal(groupEntry.MKGroupSheet, sheets[1][1]);
   for (const [, Sheet] of sheets) assert.ok(Sheet.prototype instanceof foundry.appv1.sheets.ActorSheet);
   assert.ok(CONFIG.Actor.dataModels["mk-shadowdark.bastion"].prototype instanceof foundry.abstract.TypeDataModel);

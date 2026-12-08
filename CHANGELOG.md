@@ -11,6 +11,10 @@
 
 - The support report keeps the preview open after copying. If clipboard access fails, it selects the text for manual copying.
 
+### Fixed
+
+- New and existing Group actors open the Group Sheet when created or reopened from the Actors directory.
+
 ## 1.9.37
 
 ### Added

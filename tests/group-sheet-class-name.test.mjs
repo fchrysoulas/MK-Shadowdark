@@ -24,14 +24,7 @@ test("Group Sheet JavaScript API uses MKGroupSheet", () => {
   assert.match(entry, /export\s*\{[^}]*MKGroupSheet[^}]*\}\s*from\s*["']\.\/sheet\.js["']/);
 
   assert.doesNotMatch(sheet, /\bSDXGroupSheet\b/);
-  assert.doesNotMatch(registration, /\bSDXGroupSheet\b/);
   assert.doesNotMatch(entry, /\bSDXGroupSheet\b/);
-});
-
-test("persisted Group Sheet ID remains compatible with existing actors", () => {
-  const constants = source("scripts/group-sheet/constants.js");
-  assert.match(constants, /SHEET_ID\s*=\s*`\$\{MODULE_ID\}\.SDXGroupSheet`/);
-  assert.doesNotMatch(constants, /SHEET_ID\s*=.*MKGroupSheet/);
 });
 
 test("Group startup keeps dashboard hooks and registers late native classes at ready", async t => {
@@ -52,14 +45,17 @@ test("Group startup keeps dashboard hooks and registers late native classes at r
   const registered = [];
   globalThis.CONFIG = { Actor: { dataModels: {} } };
   globalThis.foundry = { appv1: { sheets: { ActorSheet: class {} } }, abstract: { TypeDataModel: class {} },
-    documents: { collections: { Actors: { registerSheet: (_id, Sheet) => registered.push(Sheet) } } } };
+    documents: { collections: { Actors: { registerSheet: (scope, Sheet, options) => registered.push({ id: `${scope}.${Sheet.name}`, Sheet, options }) } } } };
   globalThis.game = { ready: true, socket: { on() {} } };
   globalThis.Actor = { createDialog() {} };
   globalThis.Dialog = { wait() {} };
   for (const ready of [...handlers.get("ready")]) await ready();
   assert.equal(entry.registerGroupSheet(), true);
-  assert.equal(registered.length, 2);
-  assert.equal(registered[1], entry.MKGroupSheet);
+  const { SHEET_ID } = await import("../scripts/group-sheet/constants.js");
+  assert.equal(registered.find(record => record.id === SHEET_ID)?.Sheet, entry.MKGroupSheet);
+  const legacy = registered.find(record => record.id === "mk-shadowdark.SDXGroupSheet");
+  assert.ok(legacy.Sheet.prototype instanceof entry.MKGroupSheet);
+  assert.equal(legacy.options.canConfigure, false);
 });
 
 test("Group Sheet implementation file set remains present", () => {

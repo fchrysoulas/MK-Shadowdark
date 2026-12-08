@@ -1,42 +1,28 @@
-import { buildWarbandDisplay, buildAssetSummary, buildGroupActorLinks, GROUP_ACTOR_LINKS, BOAT_ASSIGNMENT_KINDS } from "./assets.js";
+import { buildWarbandDisplay, buildAssetSummary, buildGroupActorLinks } from "./assets.js";
 import {
   ACTIVITY_KIND_CAMPING,
   ACTIVITY_KIND_TRAVEL,
   ACTIVITY_KINDS,
   CAMPING_MEMBER_DRAG_TYPE,
   GROUP_HP_DEFAULT,
-  GROUP_SHEET_SOCKET_ASSIGN_TRAVEL,
-  GROUP_SHEET_SOCKET_FEATURE,
-  GROUP_SHEET_SOCKET_PROMPT_TRAVEL,
   GROUP_TRAVEL_HEXES_DEFAULT,
   GROUP_TRAVEL_MILES_PER_HOUR_DEFAULT,
   MODULE_ID,
   SHEET_ID,
   SPEED_OPTIONS,
-  TRAVEL_PROMPT_ELEMENT_ID,
 } from "./constants.js";
-import {
-  canUserControlActor,
-  getActorAbilityModifier,
-  resolveActorFromUuid,
-  resolveItemFromDropData,
-} from "./actors.js";
+import { getActorAbilityModifier, resolveActorFromUuid, resolveItemFromDropData } from "./actors.js";
 import {
   buildActivities,
   buildActivityMemberRoster,
   buildTravelProgress,
-  buildTravelPromptPayload,
-  createEmptyTravelPromptResults,
-  createTravelPromptId,
   getActivitiesForKind,
   getActivityKind,
   getActivityStore,
-  getBoatCrewSlots,
   getGroupData,
   getTravelAssignmentKeys,
   normalizeTravelPrompt,
   normalizeCompanions,
-  setActivityMember,
 } from "./activities.js";
 import { buildGroupSheetStyle, getGroupSheetTabBackgrounds } from "./group-settings.js";
 import {
@@ -53,29 +39,19 @@ import {
   calculateCompanionCarrySlots,
   calculateCoinSlots,
   calculateGroupInventorySlots,
-  consumePartyFoodRations,
-  getPartyFoodTotal,
 } from "./inventory.js";
 import { rollActorAbility } from "./rolls.js";
-import {
-  broadcastTravelPromptChat,
-  clearTravelPromptTimer,
-  removeTravelPromptElement,
-  showTravelRollPrompt,
-} from "./travel-prompt.js";
-import { getRestMode, reportRest, restActor } from "../libs/resting.js";
-import { isGroupInventoryTransferData, queueGroupInventoryMutation } from "../libs/group-inventory-transfer.js";
-import { getGroupItemQuantity, getGroupItemSelection, buildInventoryCardPage } from "../libs/group-inventory-items.js";
-import { depositGroupItem } from "../libs/stored-inventory-service.js";
-import { confirmGmDialog } from "../libs/dialog-v2.js";
-import { clampNumber, escapeHtml, getDialogFieldValue, numberOrZero } from "./utils.js";
-import { getPrimaryActiveGm } from "./users.js";
+import { isGroupInventoryTransferData } from "../libs/group-inventory-transfer.js";
+import { getGroupItemSelection, buildInventoryCardPage } from "../libs/group-inventory-items.js";
+import { clampNumber, escapeHtml, numberOrZero } from "./utils.js";
 import { getSettingValue } from "./group-settings.js";
 import { buildRenderMembers, createRenderActorLookup } from "./render-members.js";
-import { BOAT_PASSENGER_CAPACITY, boatLabel } from "../boat-sheet/constants.js";
-import { getBoardingPassengers, draggedPartyMember } from "../boat-sheet/crew.js";
+import { draggedPartyMember } from "../boat-sheet/crew.js";
 import { getSheetTheme, bindSheetThemeToggle } from "../libs/sheet-themes.js";
 import { isVaultTransferData, transferVaultItemToActor } from "../libs/bastion-vault-transfer.js";
+import * as activityActions from "./activity-actions.js";
+import * as inventoryActions from "./inventory-actions.js";
+import * as assetActions from "./asset-actions.js";
 
 const GROUP_HELP_SECTIONS = new Set([
   "party", "summary", "traveling", "camping", "inventory", "shared-items", "treasure",
@@ -836,75 +812,11 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
   }
 
   async _assignTravelActivity(activityKind, activityKey, memberActor) {
-    const kind = getActivityKind(activityKind);
-    const activity = getActivitiesForKind(kind).find(existing => existing.key === activityKey);
-    if (!activity) return;
-
-    const groupData = getGroupData(this.actor);
-
-    if (!groupData.members.includes(memberActor.uuid)) {
-      if (!game.user.isGM) {
-        ui.notifications.warn("Only the GM can add members to a group.");
-        return;
-      }
-
-      groupData.members.push(memberActor.uuid);
-      groupData.activeMembers.push(memberActor.uuid);
-    }
-
-    setActivityMember(groupData, kind, activityKey, memberActor.uuid, true);
-
-    await this._saveGroupData(groupData);
-    this.render(false);
+    return activityActions.assignActivity(this, activityKind, activityKey, memberActor);
   }
 
   async _requestTravelActivityMember(activityKind, activityKey, actorUuid, assigned) {
-    const kind = getActivityKind(activityKind);
-    const activity = getActivitiesForKind(kind).find(existing => existing.key === activityKey);
-    const memberActor = await resolveActorFromUuid(actorUuid);
-
-    if (!activity || !memberActor) return false;
-
-    if (!canUserControlActor(memberActor)) {
-      ui.notifications.warn(`You can only assign characters you control.`);
-      return false;
-    }
-
-    const groupData = getGroupData(this.actor);
-    if (!groupData.members.includes(actorUuid)) {
-      ui.notifications.warn(`${memberActor.name} is not in this group.`);
-      return false;
-    }
-
-    if (!groupData.activeMembers.includes(actorUuid)) {
-      ui.notifications.warn(`${memberActor.name} is on the roster. Add them to the active party first.`);
-      return false;
-    }
-
-    if (game.user.isGM || this.actor.isOwner) {
-      setActivityMember(groupData, kind, activityKey, actorUuid, assigned);
-      await this._saveGroupData(groupData);
-      this.render(false);
-      return true;
-    }
-
-    if (!game.socket || !getPrimaryActiveGm()) {
-      ui.notifications.warn("A GM must be connected for players to assign group tasks.");
-      return false;
-    }
-
-    game.socket.emit(`module.${MODULE_ID}`, {
-      feature: GROUP_SHEET_SOCKET_FEATURE,
-      action: GROUP_SHEET_SOCKET_ASSIGN_TRAVEL,
-      groupActorUuid: this.actor.uuid,
-      activityKind: kind,
-      activityKey,
-      actorUuid,
-      assigned: Boolean(assigned),
-      userId: game.user.id,
-    });
-
-    return true;
+    return activityActions.requestActivityMember(this, activityKind, activityKey, actorUuid, assigned);
   }
 
   async _onOpenMember(event) {
@@ -992,160 +904,37 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
     return Number.isFinite(hp) ? Math.max(0, Math.floor(hp)) : 0;
   }
 
-  _getBoatAssignmentContext(element, groupData) {
-    const boatUuid = element.closest("[data-group-actor-uuid]")?.dataset.groupActorUuid;
-    const kind = element.closest("[data-boat-assignment-kind]")?.dataset.boatAssignmentKind;
-    const uuid = element.closest("[data-boat-assignment-uuid]")?.dataset.boatAssignmentUuid;
-    const boat = groupData.boatAssignments.find(entry => entry.actorUuid === boatUuid);
-    const assignment = BOAT_ASSIGNMENT_KINDS.includes(kind)
-      ? boat?.[kind].find(entry => entry.actorUuid === uuid)
-      : null;
-    return { boat, kind, assignment };
-  }
-
-  async _hasBoatCrewCapacity(boat, previousSlots) {
-    const used = getBoatCrewSlots(boat);
-    if (used <= previousSlots) return true;
-    const actor = await this._resolveLinkedActor(boat.actorUuid, "NPC");
-    const capacity = this._getBoatCrewCapacity(actor);
-    if (actor?.type === "NPC" && used <= capacity) return true;
-    ui.notifications.warn(`This boat has ${capacity} crew slots (equal to its maximum HP); that assignment would use ${used}.`);
-    this.render(false);
-    return false;
-  }
-
   async _addBoatAssignment(boatUuid, kind, actor) {
-    if (!this._canManageGroupActorLinks() || !BOAT_ASSIGNMENT_KINDS.includes(kind)) return false;
-    const groupData = getGroupData(this.actor);
-    const boat = groupData.boatAssignments.find(entry => entry.actorUuid === boatUuid);
-    if (!boat) return false;
-    if (kind === "passengers") {
-      if (!actor?.uuid || !["Player", "NPC"].includes(actor.type) || actor.uuid === boatUuid) return false;
-      const people = await getBoardingPassengers(actor);
-      const aboard = new Set(BOAT_ASSIGNMENT_KINDS.flatMap(key => boat[key].map(entry => entry.actorUuid)));
-      const additions = people.filter(person => !aboard.has(person.uuid));
-      if (!additions.length) return false;
-      if (boat.passengers.length + additions.length > BOAT_PASSENGER_CAPACITY) {
-        ui.notifications.warn(boatLabel("passengerLimit"));
-        return false;
-      }
-      boat.passengers.push(...additions.map(person => ({ actorUuid: person.uuid, quantity: 1 })));
-      await this._saveGroupData(groupData);
-      this.render(false);
-      return true;
-    }
-    if (!actor?.uuid || actor.type !== "NPC" || actor.uuid === boatUuid || actor.id === this.actor.id) {
-      ui.notifications.warn("Drop an NPC actor into this boat's Crew or Warbands section.");
-      return false;
-    }
-    if (boat[kind].some(entry => entry.actorUuid === actor.uuid)) {
-      ui.notifications.info(`${actor.name} is already assigned here. Change its quantity to add more.`);
-      return false;
-    }
-    const previousSlots = getBoatCrewSlots(boat);
-    boat[kind].push({ actorUuid: actor.uuid, quantity: 1 });
-    boat.passengers = boat.passengers.filter(entry => entry.actorUuid !== actor.uuid);
-    if (!await this._hasBoatCrewCapacity(boat, previousSlots)) return false;
-    await this._saveGroupData(groupData);
-    this.render(false);
-    return true;
+    return assetActions.addBoatAssignment(this, boatUuid, kind, actor);
   }
 
   async _onChangeBoat(event) {
     event.preventDefault();
-    if (!this._canManageGroupActorLinks()) return false;
-    const groupData = getGroupData(this.actor);
-    const { boat, kind, assignment } = this._getBoatAssignmentContext(event.currentTarget, groupData);
-    if (!boat) return false;
-    const field = event.currentTarget.dataset.boatField;
-    if (field === "captainName") {
-      boat.captainName = String(event.currentTarget.value ?? "").trim();
-    } else if (field === "quantity" && assignment && kind !== "passengers") {
-      const quantity = Number(event.currentTarget.value);
-      if (!Number.isFinite(quantity) || quantity < 1 || !Number.isInteger(quantity)) {
-        this.render(false);
-        return false;
-      }
-      const previousSlots = getBoatCrewSlots(boat);
-      assignment.quantity = quantity;
-      if (!await this._hasBoatCrewCapacity(boat, previousSlots)) return false;
-    } else return false;
-    await this._saveGroupData(groupData);
-    this.render(false);
-    return true;
+    return assetActions.changeBoat(this, event.currentTarget);
   }
 
   async _onOpenBoatAssignment(event) {
     event.preventDefault();
-    const { assignment, kind } = this._getBoatAssignmentContext(event.currentTarget, getGroupData(this.actor));
-    if (!assignment) return;
-    const actor = await this._resolveLinkedActor(assignment.actorUuid, kind === "passengers" ? ["Player", "NPC"] : "NPC");
-    actor?.sheet?.render(true);
+    return assetActions.openBoatAssignment(this, event.currentTarget);
   }
 
   async _onRemoveBoatAssignment(event) {
     event.preventDefault();
-    if (!this._canManageGroupActorLinks()) return false;
-    const groupData = getGroupData(this.actor);
-    const { boat, kind, assignment } = this._getBoatAssignmentContext(event.currentTarget, groupData);
-    if (!assignment) return false;
-    boat[kind] = boat[kind].filter(entry => entry !== assignment);
-    await this._saveGroupData(groupData);
-    this.render(false);
-    return true;
-  }
-
-  _canManageGroupActorLinks() {
-    if (this.isEditable && game.user?.isGM) return true;
-    ui.notifications.warn("Only the GM can manage group warbands, boats and bastions.");
-    return false;
+    return assetActions.removeBoatAssignment(this, event.currentTarget);
   }
 
   async _addGroupActorLink(kind, actor) {
-    if (!this._canManageGroupActorLinks()) return false;
-    if (!Object.hasOwn(GROUP_ACTOR_LINKS, kind)) return false;
-    const definition = GROUP_ACTOR_LINKS[kind];
-    const validType = Array.isArray(definition.type) ? definition.type.includes(actor?.type) : actor?.type === definition.type;
-    if (!actor?.uuid || !validType || actor.id === this.actor.id) {
-      ui.notifications.warn(`Drop ${definition.dropLabel} into this tab.`);
-      return false;
-    }
-
-    const groupData = getGroupData(this.actor);
-    if (groupData[kind].includes(actor.uuid)) {
-      ui.notifications.info(`${actor.name} is already listed in this tab.`);
-      return false;
-    }
-    groupData[kind].push(actor.uuid);
-    await this._saveGroupData(groupData);
-    this.render(false);
-    return true;
+    return assetActions.addGroupActorLink(this, kind, actor);
   }
 
   async _onOpenGroupActor(event) {
     event.preventDefault();
-    const row = event.currentTarget.closest("[data-group-actor-uuid]");
-    const kind = row?.closest("[data-group-actor-kind]")?.dataset.groupActorKind;
-    const uuid = row?.dataset.groupActorUuid;
-    if (!Object.hasOwn(GROUP_ACTOR_LINKS, kind) || !getGroupData(this.actor)[kind].includes(uuid)) return;
-    const actor = await resolveActorFromUuid(uuid);
-    if (actor?.visible !== false) actor?.sheet?.render(true);
+    return assetActions.openGroupActor(this, event.currentTarget);
   }
 
   async _onRemoveGroupActor(event) {
     event.preventDefault();
-    if (!this._canManageGroupActorLinks()) return false;
-    const row = event.currentTarget.closest("[data-group-actor-uuid]");
-    const kind = row?.closest("[data-group-actor-kind]")?.dataset.groupActorKind;
-    if (!Object.hasOwn(GROUP_ACTOR_LINKS, kind)) return false;
-    const groupData = getGroupData(this.actor);
-    groupData[kind] = groupData[kind].filter(uuid => uuid !== row.dataset.groupActorUuid);
-    if (kind === "boats") {
-      groupData.boatAssignments = groupData.boatAssignments.filter(entry => entry.actorUuid !== row.dataset.groupActorUuid);
-    }
-    await this._saveGroupData(groupData);
-    this.render(false);
-    return true;
+    return assetActions.removeGroupActor(this, event.currentTarget);
   }
 
   async _removeGroupMember(uuid, { confirm = false } = {}) {
@@ -1319,83 +1108,12 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
 
   async _onStartTravelRolls(event) {
     event.preventDefault();
-
-    if (!game.user.isGM) {
-      ui.notifications.warn("Only the GM can prompt travelling.");
-      return;
-    }
-
-    const groupData = getGroupData(this.actor);
-    const assignmentKeys = getTravelAssignmentKeys(groupData);
-
-    if (!assignmentKeys.length) {
-      ui.notifications.warn("Add at least one character to the group first.");
-      return;
-    }
-
-    const startedAt = Date.now();
-
-    removeTravelPromptElement(document.getElementById(TRAVEL_PROMPT_ELEMENT_ID));
-
-    groupData.travel.prompt = {
-      id: createTravelPromptId(),
-      active: true,
-      startedAt,
-      progressStartedAt: 0,
-      completedKeys: [],
-      failedSteps: [],
-      resolvedSteps: [],
-      results: createEmptyTravelPromptResults(),
-    };
-
-    await this._saveGroupData(groupData);
-
-    const payload = await buildTravelPromptPayload(this.actor, groupData);
-    await showTravelRollPrompt(payload);
-
-    game.socket?.emit(`module.${MODULE_ID}`, {
-      feature: GROUP_SHEET_SOCKET_FEATURE,
-      action: GROUP_SHEET_SOCKET_PROMPT_TRAVEL,
-      payload,
-    });
-    await broadcastTravelPromptChat(GROUP_SHEET_SOCKET_PROMPT_TRAVEL, payload);
-
-    this.render(false);
+    return activityActions.startTravelRolls(this);
   }
 
   async _onResetTravel(event) {
     event.preventDefault();
-
-    const kind = this._getActivityKindFromElement(event.currentTarget);
-    const label = kind === ACTIVITY_KIND_TRAVEL ? "travel" : "camping";
-
-    if (!game.user.isGM) {
-      ui.notifications.warn(`Only the GM can reset ${label} assignments.`);
-      return;
-    }
-
-    const groupData = getGroupData(this.actor);
-    const activityStore = getActivityStore(groupData, kind);
-
-    for (const key of Object.keys(activityStore)) {
-      delete activityStore[key];
-    }
-
-    for (const activity of getActivitiesForKind(kind)) {
-      activityStore[activity.key] = {
-        actorUuids: [],
-      };
-    }
-
-    if (kind === ACTIVITY_KIND_TRAVEL) {
-      if (groupData.travel.prompt?.id) {
-        clearTravelPromptTimer(this.actor.uuid, groupData.travel.prompt.id);
-      }
-      groupData.travel.prompt = normalizeTravelPrompt({});
-    }
-
-    await this._saveGroupData(groupData);
-    this.render(false);
+    return activityActions.resetAssignments(this, this._getActivityKindFromElement(event.currentTarget));
   }
 
   async _onToggleTravelParticipant(event) {
@@ -1535,37 +1253,7 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
   }
 
   async _addItemToGroup(item) {
-    if (!item || item.parent?.uuid === this.actor.uuid) return;
-    const source = item.parent;
-    if (source?.documentName === "Actor" && !source.pack && !source.inCompendium) {
-      if (!game.user.isGM && (source.type !== "Player" || !source.testUserPermission?.(game.user, "OWNER")
-        || !this.actor.testUserPermission?.(game.user, "OBSERVER"))) return;
-      const sourceQuantity = getGroupItemQuantity(item);
-      let quantity = sourceQuantity;
-      if (sourceQuantity > 1) {
-        const title = game.i18n.format("MK_SHADOWDARK.groupSheet.inventory.deposit", { name: item.name });
-        quantity = await foundry.applications.api.DialogV2.prompt({
-          window: { title }, rejectClose: false,
-          content: `<label>${game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.depositQuantity")} <input type="number" name="quantity" min="1" max="${sourceQuantity}" value="${sourceQuantity}" step="1" required></label>`,
-          ok: { callback: (_event, button) => button.form.elements.quantity.valueAsNumber }
-        });
-      }
-      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > sourceQuantity) return;
-      try {
-        if (!await depositGroupItem(this.actor, item, quantity, sourceQuantity))
-          ui.notifications.warn(game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.changed"));
-      } catch (error) { ui.notifications.error(error.message); }
-      return;
-    }
-    if (!this.isEditable) return;
-
-    const itemData = item.toObject();
-    delete itemData._id;
-    itemData.folder = null;
-    itemData.sort = 0;
-
-    await this.actor.createEmbeddedDocuments("Item", [itemData]);
-    this.render(false);
+    return inventoryActions.addItemToGroup(this, item);
   }
 
   async _onOpenItem(event) {
@@ -1601,33 +1289,7 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
   }
 
   async _onTrashInventoryCard(row) {
-    if (!this.isEditable || !game.user?.isGM) return false;
-    const { itemId, itemQuantity: quantity, sourceQuantity } = row?.dataset ?? {};
-    const item = this.actor.items.get(itemId);
-    const selection = item && getGroupItemSelection(item, { quantity, sourceQuantity });
-    if (!selection) return false;
-    const confirmed = await confirmGmDialog({
-      title: game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.trashTitle"),
-      content: game.i18n.format("MK_SHADOWDARK.groupSheet.inventory.trashPrompt", {
-        name: escapeHtml(item.name), quantity: selection.quantity,
-      }),
-      yes: { label: game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.trash") },
-      no: { label: game.i18n.localize("MK_SHADOWDARK.groupSheet.help.close"), default: true },
-      classes: ["mk-group-item-trash-dialog", ...getSheetTheme("group").classes],
-    });
-    if (!confirmed) return false;
-    return queueGroupInventoryMutation(async () => {
-      // Recheck after confirmation and serialize with player transfers on the GM client.
-      const current = this.actor.items.get(itemId);
-      const selected = current === item && getGroupItemSelection(current, { quantity, sourceQuantity });
-      if (!this.isEditable || !game.user?.isGM || !selected) {
-        ui.notifications?.warn?.(game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.changed"));
-        return false;
-      }
-      if (selected.remaining > 0) await current.update({ "system.quantity": selected.remaining });
-      else await this.actor.deleteEmbeddedDocuments("Item", [itemId]);
-      return true;
-    });
+    return inventoryActions.trashInventoryCard(this, row);
   }
 
   _canEditCompanions() {
@@ -1719,104 +1381,7 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
 
   async _onRestParty(event) {
     event.preventDefault();
-
-    if (!game.user.isGM) {
-      ui.notifications.warn("Only the GM can rest the active party.");
-      return;
-    }
-
-    const button = event.currentTarget;
-    if (button?.disabled) return;
-
-    const groupData = getGroupData(this.actor);
-    const members = [];
-    for (const actorUuid of groupData.activeMembers) {
-      const actor = await resolveActorFromUuid(actorUuid);
-      if (actor?.update && canUserControlActor(actor)) members.push(actor);
-    }
-
-    if (!members.length) {
-      ui.notifications.warn("Add at least one active party member before resting.");
-      return;
-    }
-
-    const availableRations = getPartyFoodTotal(members);
-    const rationInput = await Dialog.wait({
-      title: "Rest Active Party",
-      content: `
-        <form>
-          <p>The active party has <strong>${availableRations}</strong> tracked ration${availableRations === 1 ? "" : "s"}.</p>
-          <div class="form-group">
-            <label>Total rations to consume</label>
-            <input type="number" name="rations" value="${Math.min(members.length, availableRations)}" min="0" max="${availableRations}" step="1" required>
-          </div>
-          <p>Rations are deducted from active party members as evenly as their supplies allow.</p>
-        </form>
-      `,
-      buttons: {
-        rest: {
-          icon: "<i class='fas fa-bed'></i>",
-          label: "Consume Rations and Rest",
-          callback: html => getDialogFieldValue(html, "[name='rations']"),
-        },
-        cancel: {
-          icon: "<i class='fas fa-times'></i>",
-          label: "Cancel",
-          callback: () => null,
-        },
-      },
-      default: "rest",
-      close: () => null,
-    });
-    if (rationInput === null) return;
-
-    const rationCount = Number(rationInput);
-    if (!Number.isInteger(rationCount) || rationCount < 0 || rationCount > availableRations) {
-      ui.notifications.warn(`Enter a whole number from 0 to ${availableRations}.`);
-      return;
-    }
-
-    const mode = getRestMode();
-    if (button) button.disabled = true;
-
-    const restedNames = [];
-    const failedNames = [];
-    try {
-      try {
-        await consumePartyFoodRations(members, rationCount);
-      } catch (error) {
-        console.error(`${MODULE_ID} | Could not consume party rations.`, error);
-        ui.notifications.error(`Could not consume rations. ${error?.message ?? ""}`.trim());
-        return;
-      }
-
-      for (const actor of members) {
-        try {
-          const result = await restActor(actor, mode);
-          if (!result) continue;
-
-          await reportRest(actor, result);
-          restedNames.push(actor.name);
-        } catch (error) {
-          console.error(`${MODULE_ID} | Could not rest ${actor.name}.`, error);
-          failedNames.push(actor.name);
-        }
-      }
-    } finally {
-      if (button?.isConnected) button.disabled = false;
-    }
-
-    if (restedNames.length) {
-      ui.notifications.info(
-        `${restedNames.length} party member${restedNames.length === 1 ? "" : "s"} completed a ${mode} rest. `
-        + `${rationCount} ration${rationCount === 1 ? "" : "s"} consumed.`
-      );
-    }
-    if (failedNames.length) {
-      ui.notifications.warn(`Could not rest: ${failedNames.join(", ")}.`);
-    }
-
-    this.render(false);
+    return activityActions.restParty(this, event.currentTarget);
   }
 
   _getMountRiderDropTarget(event) {
@@ -1926,74 +1491,7 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
 
   async _onDivideCoins(event) {
     event.preventDefault();
-
-    const groupData = getGroupData(this.actor);
-    const memberActors = [];
-
-    for (const uuid of groupData.members) {
-      const actor = await resolveActorFromUuid(uuid);
-      if (actor?.type === "Player") {
-        memberActors.push(actor);
-      }
-    }
-
-    if (memberActors.length === 0) {
-      ui.notifications.warn("There are no player characters in this group.");
-      return;
-    }
-
-    const coins = this.actor.system?.coins ?? {};
-    const gp = numberOrZero(coins.gp);
-    const sp = numberOrZero(coins.sp);
-    const cp = numberOrZero(coins.cp);
-
-    if (gp + sp + cp <= 0) {
-      ui.notifications.warn("There is no party treasure to divide.");
-      return;
-    }
-
-    const confirmed = await Dialog.confirm({
-      title: "Divide Party Treasure",
-      content: `
-        <p>Divide party treasure between <strong>${memberActors.length}</strong> PCs?</p>
-        <p>Remainders stay in the party treasury.</p>
-      `,
-      yes: () => true,
-      no: () => false,
-      defaultYes: false,
-    });
-
-    if (!confirmed) return;
-
-    const shares = {
-      gp: Math.floor(gp / memberActors.length),
-      sp: Math.floor(sp / memberActors.length),
-      cp: Math.floor(cp / memberActors.length),
-    };
-
-    const remainders = {
-      gp: gp % memberActors.length,
-      sp: sp % memberActors.length,
-      cp: cp % memberActors.length,
-    };
-
-    for (const actor of memberActors) {
-      const actorCoins = actor.system?.coins ?? {};
-
-      await actor.update({
-        "system.coins.gp": numberOrZero(actorCoins.gp) + shares.gp,
-        "system.coins.sp": numberOrZero(actorCoins.sp) + shares.sp,
-        "system.coins.cp": numberOrZero(actorCoins.cp) + shares.cp,
-      });
-    }
-
-    await this.actor.update({
-      "system.coins.gp": remainders.gp,
-      "system.coins.sp": remainders.sp,
-      "system.coins.cp": remainders.cp,
-    });
-
-    ui.notifications.info("Party treasure divided.");
+    return inventoryActions.divideCoins(this.actor);
   }
 
 };

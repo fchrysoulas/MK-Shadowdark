@@ -253,7 +253,9 @@ Run `npm run package` to create and verify `dist/package/mk-shadowdark.zip` with
 
 Unused declarations are lint warnings. Export public APIs explicitly, prefix intentionally ignored callback parameters with `_`, and review new warnings before merging. Existing cleanup candidates remain visible under issue #239; do not hide them with broad lint suppressions or remove compatibility data as part of a lint change.
 
-GMs can open **Support report** in Module Settings to preview and explicitly copy platform/module versions, integration availability, migration counters, and initialization status. The report excludes campaign contents and authentication data and is never transmitted automatically.
+GMs can open **Game Settings → MK-Shadowdark → Support report → Open report** to preview and explicitly copy platform/module versions, integration availability, migration counters, and initialization status. The report excludes campaign contents and authentication data and is never transmitted automatically.
+
+Each companion has a connection status and recovery instructions when needed. The report lists the services provided by core separately. If the browser blocks copying, the preview stays open with the text selected for manual copying.
 
 Group Inventory and Boat Cargo show up to 60 individual cards per page. Previous/Next controls reach all stored cards; total quantities, capacity, transfers and discard checks use the complete inventory.
 

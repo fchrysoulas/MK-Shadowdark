@@ -19,6 +19,11 @@ test("MK-Shadowdark no longer loads or configures the extracted sheets", async (
 test("the public integration uses the existing equipment and authoritative transfer services", () => {
   const api = {};
   installCharacterSheetIntegration(api);
+  assert.equal(api.characterSheetIntegration.contractVersion, 1);
+  assert.deepEqual(api.characterSheetIntegration.capabilities, ["equipment", "sharedInventory", "vaultTransfer", "wounds"]);
+  assert.equal(api.characterSheetIntegration.wounds, undefined);
+  api.wounds = { open() {} };
+  assert.equal(api.characterSheetIntegration.wounds, api.wounds);
   assert.equal(api.characterSheetIntegration.equipment.getItemHandUse, getItemHandUse);
   assert.equal(api.characterSheetIntegration.inventory.transferVaultItemToActor, transferVaultItemToActor);
   assert.equal(api.characterSheetIntegration.inventory.transferGroupInventoryItemToActor, transferGroupInventoryItemToActor);

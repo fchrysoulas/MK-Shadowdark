@@ -9,6 +9,8 @@ import {
 
 export function installGmToolsIntegration(api) {
   api.gmToolsIntegration = {
+    contractVersion: 1,
+    capabilities: Object.freeze(["group", "memberStatus", "encounterData", "encounterActions"]),
     getGroupData, isGroupActor, resolveActorFromUuid, getGroupAssignments, buildGroupMemberStatus,
     encounterMessageData, rerollEncounterField, rerollEntireEncounter, revealEncounterMessage, stageEncounterMessage
   };

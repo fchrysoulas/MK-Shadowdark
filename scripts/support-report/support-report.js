@@ -18,7 +18,7 @@ export function buildSupportReport(environment = globalThis) {
     `System: ${game?.system?.id ?? "unavailable"} ${game?.system?.version ?? "unavailable"}`];
   for (const id of MODULES) {
     const module = game?.modules?.get?.(id);
-    lines.push(`${id}: ${module ? `${module.version ?? "unknown"} (${module.active ? "enabled" : "disabled"})` : "not installed (optional companion)"}`);
+    lines.push(`${id}: ${module ? `${module.version ?? "unknown"} (${module.active ? "enabled" : "disabled"})` : "not installed"}`);
     if (!module?.active) continue;
     lines.push(`  API: ${module.api?.version ? "initialized" : "not ready or unavailable"}`);
     if (!module.api?.version) lines.push(`  Action: wait for startup, then reload ${id} if its API remains unavailable.`);
@@ -31,21 +31,42 @@ export function buildSupportReport(environment = globalThis) {
   }
   const core = game?.modules?.get?.(MODULE_ID);
   const api = core?.active ? core.api : undefined;
-  for (const name of ["characterSheetIntegration", "gmToolsIntegration"]) {
+  for (const [name, id] of [["characterSheetIntegration", "mk-sd-character-sheet"], ["gmToolsIntegration", "mk-sd-gm-tools"]]) {
     const bridge = api?.[name];
-    const contract = bridge?.contractVersion;
-    lines.push(`${name}: ${contract === undefined ? "contract undeclared (legacy integration)" : contract === 1 ? "contract 1" : "incompatible contract; update the modules together"}`);
+    const companion = game?.modules?.get?.(id);
     const status = api?.initialization?.[name];
     if (status === "failed") lines.push(`Initialization error: ${name} failed. Reload to retry and check the browser console.`);
+    let connection;
+    if (!companion) connection = `optional companion absent. Install ${id} to use this integration.`;
+    else if (!companion.active) connection = `companion disabled. Enable ${id} to use this integration.`;
+    else if (!bridge || status === "failed" || !companion.api?.version) connection = "unavailable. Check module startup and reload.";
+    else if (bridge.contractVersion === undefined || companion.api.supportedCoreContractVersion === undefined) {
+      connection = "contract undeclared. Update the modules together to verify compatibility.";
+    } else if (bridge.contractVersion !== 1 || companion.api.supportedCoreContractVersion !== bridge.contractVersion) {
+      connection = "incompatible contract. Update the modules together and reload.";
+    } else connection = "connected (contract 1)";
+    lines.push(`${name}: ${connection}`);
+    if (bridge?.contractVersion !== undefined && bridge.contractVersion !== 1) {
+      lines.push("  Core bridge: incompatible contract. Update MK-Shadowdark and its companion together.");
+    }
+  }
+  const sheet = api?.characterSheetIntegration;
+  const tools = api?.gmToolsIntegration;
+  function available(bridge, capability, method) {
+    return bridge?.contractVersion === 1 && Array.isArray(bridge.capabilities)
+      && bridge.capabilities.includes(capability) && typeof method === "function";
   }
   const capabilities = {
-    equipment: typeof api?.characterSheetIntegration?.equipment?.getItemHandUse === "function",
-    sharedInventory: typeof api?.characterSheetIntegration?.inventory?.transferGroupInventoryItemToActor === "function",
-    boatAndBastionTransfers: typeof api?.characterSheetIntegration?.inventory?.transferVaultItemToActor === "function",
-    groupStatus: typeof api?.gmToolsIntegration?.buildGroupMemberStatus === "function",
-    encounterActions: typeof api?.gmToolsIntegration?.stageEncounterMessage === "function",
+    equipment: available(sheet, "equipment", sheet?.equipment?.getItemHandUse),
+    sharedInventory: available(sheet, "sharedInventory", sheet?.inventory?.transferGroupInventoryItemToActor),
+    boatAndBastionTransfers: available(sheet, "vaultTransfer", sheet?.inventory?.transferVaultItemToActor),
+    wounds: available(sheet, "wounds", sheet?.wounds?.get) && typeof sheet.wounds.open === "function",
+    group: available(tools, "group", tools?.getGroupData),
+    groupStatus: available(tools, "memberStatus", tools?.buildGroupMemberStatus),
+    encounterData: available(tools, "encounterData", tools?.encounterMessageData),
+    encounterActions: available(tools, "encounterActions", tools?.stageEncounterMessage),
   };
-  lines.push("Capabilities:", ...Object.entries(capabilities).map(([key, ready]) => `  ${key}: ${ready ? "ready" : "unavailable"}`));
+  lines.push("Core capabilities:", ...Object.entries(capabilities).map(([key, ready]) => `  ${key}: ${ready ? "ready" : "unavailable"}`));
   if (core?.active && Object.values(capabilities).some(ready => !ready)) {
     lines.push("Action: reload after enabling MK-Shadowdark; if services remain unavailable, check module initialization errors and update the companion modules together.");
   } else if (!core?.active) {
@@ -67,18 +88,27 @@ export function openSupportReport(environment = globalThis) {
   const report = buildSupportReport(environment);
   return new DialogV2({
     window: { title: label(environment, "title", "Support report") }, position: { width: 640 },
+    form: { closeOnSubmit: false },
     content: `<textarea class="mk-support-report" readonly rows="22" aria-label="${escapeHtml(label(environment, "title", "Support report"))}">${escapeHtml(report)}</textarea>`,
     buttons: [
-      { action: "copy", label: label(environment, "copy", "Copy report"), callback: async () => {
+      { action: "copy", label: label(environment, "copy", "Copy report"), callback: async (_event, _button, dialog) => {
         try {
-          if (!environment.navigator?.clipboard?.writeText) throw new Error("Clipboard unavailable");
           await environment.navigator.clipboard.writeText(report);
-          environment.ui?.notifications?.info?.(label(environment, "copied", "Support report copied."));
         } catch {
-          environment.ui?.notifications?.warn?.(label(environment, "copyFailed", "Select the report text and copy it manually."));
+          const preview = dialog?.element?.querySelector(".mk-support-report");
+          preview?.focus();
+          preview?.select();
+          // LAN games can run over HTTP, where the asynchronous clipboard API is unavailable.
+          let copied = false;
+          try { copied = preview?.ownerDocument.execCommand?.("copy"); } catch { /* Manual copy remains available. */ }
+          if (!copied) {
+            environment.ui?.notifications?.warn?.(label(environment, "copyFailed", "Select the report text and copy it manually."));
+            return;
+          }
         }
+        environment.ui?.notifications?.info?.(label(environment, "copied", "Support report copied."));
       } },
-      { action: "close", label: label(environment, "close", "Close"), default: true },
+      { action: "close", label: label(environment, "close", "Close"), default: true, callback: (_event, _button, dialog) => dialog.close() },
     ],
   }).render(true);
 }

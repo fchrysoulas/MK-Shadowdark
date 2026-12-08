@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.38
+
+### Added
+
+- GMs can open **Game Settings → MK-Shadowdark → Support report → Open report** to preview and copy versions, migration counters, companion connection status, core capabilities, and initialization diagnostics. The report stays local and excludes campaign content.
+- The Character Sheet and GM Tools integration APIs advertise their supported capabilities. The report identifies missing, disabled, or incompatible companions and explains how to restore a connection.
+
+### Changed
+
+- The support report keeps the preview open after copying. If clipboard access fails, it selects the text for manual copying.
+
 ## 1.9.37
 
 ### Added
@@ -37,7 +48,6 @@
 
 ### Added
 
-- Added a GM Support report preview with an explicit Copy action for versions, integration readiness, migration counters and initialization status, without campaign contents or automatic transmission.
 - Added bounded 60-card pages to Group Inventory and Boat Cargo while preserving complete quantities, slot totals and authoritative transfers.
 - Added reproducible release-package validation for transitive imports, exact path casing, templates, CSS assets and portable ZIP contents. CI now runs the package check; unused declarations are reported as lint warnings.
 

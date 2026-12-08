@@ -20,6 +20,8 @@ test("MK-Shadowdark no longer loads the extracted GM tools or their settings", a
 test("GM tools use the canonical Group and encounter operations", () => {
   const api = {};
   installGmToolsIntegration(api);
+  assert.equal(api.gmToolsIntegration.contractVersion, 1);
+  assert.deepEqual(api.gmToolsIntegration.capabilities, ["group", "memberStatus", "encounterData", "encounterActions"]);
   assert.equal(api.gmToolsIntegration.getGroupData, getGroupData);
   assert.equal(api.gmToolsIntegration.stageEncounterMessage, stageEncounterMessage);
   assert.equal(api.gmToolsIntegration.rerollEncounterField, rerollEncounterField);

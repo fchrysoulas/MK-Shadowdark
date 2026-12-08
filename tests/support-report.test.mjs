@@ -43,12 +43,60 @@ test("report registration is restricted and safely handles absent applications",
   assert.equal(definition.restricted, true);
 });
 
+test("the preview remains open for manual copy when clipboard access fails", async () => {
+  let options;
+  const calls = [];
+  let legacyCopyWorks = true;
+  const preview = {
+    focus() { calls.push("focus"); }, select() { calls.push("select"); },
+    ownerDocument: { execCommand(action) { calls.push(action); return legacyCopyWorks; } },
+  };
+  const dialog = { element: { querySelector: () => preview }, close() { calls.push("close"); } };
+  openSupportReport({
+    game: { user: { isGM: true } },
+    foundry: { applications: { api: { DialogV2: class {
+      constructor(value) { options = value; } render() {}
+    } } } },
+    ui: { notifications: { info: () => calls.push("copied"), warn: () => calls.push("manual") } },
+  });
+  assert.equal(options.form.closeOnSubmit, false);
+  const copy = options.buttons.find(button => button.action === "copy");
+  await copy.callback(null, null, dialog);
+  assert.deepEqual(calls.splice(0), ["focus", "select", "copy", "copied"]);
+  legacyCopyWorks = false;
+  await copy.callback(null, null, dialog);
+  assert.deepEqual(calls.splice(0), ["focus", "select", "copy", "manual"]);
+  await options.buttons.find(button => button.action === "close").callback(null, null, dialog);
+  assert.deepEqual(calls, ["close"]);
+});
+
+test("reports the companion connection separately from core service availability", () => {
+  const companion = { active: true, api: { version: "test", supportedCoreContractVersion: 2 } };
+  const modules = new Map([
+    ["mk-shadowdark", { active: true, api: { characterSheetIntegration: {
+      contractVersion: 1, capabilities: ["equipment"], equipment: { getItemHandUse() {} },
+    } } }],
+    ["mk-sd-character-sheet", companion],
+  ]);
+  const report = () => buildSupportReport({ game: { modules } });
+  assert.match(report(), /equipment: ready/);
+  assert.match(report(), /characterSheetIntegration: incompatible contract/);
+  assert.match(report(), /Install mk-sd-gm-tools/);
+  companion.api.supportedCoreContractVersion = 1;
+  assert.match(report(), /characterSheetIntegration: connected \(contract 1\)/);
+  companion.active = false;
+  assert.match(report(), /Enable mk-sd-character-sheet/);
+});
+
 test("diagnostics identify incompatible contracts and failed initialization without including raw error contents", () => {
   const report = buildSupportReport({ game: { modules: new Map([["mk-shadowdark", { active: true, api: {
-    characterSheetIntegration: { contractVersion: 99 }, initialization: { characterSheetIntegration: "failed" },
+    characterSheetIntegration: {
+      contractVersion: 99, capabilities: ["sharedInventory"], inventory: { transferGroupInventoryItemToActor() {} },
+    }, initialization: { characterSheetIntegration: "failed" },
     errors: ["Private actor and authentication information"],
   } }]]) } });
   assert.match(report, /incompatible contract/);
+  assert.match(report, /sharedInventory: unavailable/);
   assert.match(report, /Initialization error: characterSheetIntegration failed/);
   assert.doesNotMatch(report, /Private actor and authentication/);
 });

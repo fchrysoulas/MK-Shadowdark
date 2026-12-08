@@ -6,6 +6,9 @@ import { transferGroupInventoryItemToActor } from "./group-inventory-transfer.js
 
 export function installCharacterSheetIntegration(api) {
   api.characterSheetIntegration = {
+    contractVersion: 1,
+    capabilities: Object.freeze(["equipment", "sharedInventory", "vaultTransfer", "wounds"]),
+    get wounds() { return api.wounds; },
     equipment: { collectPropertyNames, getItemHandUse, isArmor, isEquipped, isShield, isStashed, isWeapon },
     inventory: { transferVaultItemToActor, transferGroupInventoryItemToActor }
   };

@@ -126,12 +126,6 @@ import {
     return [];
   }
 
-  function currentCombatant(combat) {
-    const turn = Number(combat?.turn);
-    if (!Number.isInteger(turn) || turn < 0) return null;
-    return turnsArray(combat)[turn] ?? null;
-  }
-
   function isEnemyTurnStart(combat) {
     if (!isStartedCombat(combat)) return false;
     const turn = Number(combat.turn);

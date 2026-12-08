@@ -6,8 +6,8 @@ const english = JSON.parse(readFileSync(new URL("../lang/en.json", import.meta.u
 const scope = "mk-shadowdark";
 let sequence = 0;
 
-async function registerSettings({ translations = {}, native = false } = {}) {
-  const definitions = new Map(), menus = new Map(), stored = new Map();
+async function registerSettings({ translations = {}, native = false, stored = new Map() } = {}) {
+  const definitions = new Map(), menus = new Map();
   const localize = key => translations[key] ?? english[key] ?? key;
   globalThis.Hooks = { once: (name, callback) => { if (name === "init") callback(); } };
   globalThis.foundry = {
@@ -30,6 +30,21 @@ async function registerSettings({ translations = {}, native = false } = {}) {
   }
   return { definitions, menus, stored };
 }
+
+test("legacy encounter values survive registration and reroll profiles remain hidden and readable", async () => {
+  const legacyValues = [
+    [scope + ".encounterEngineEnabled", false],
+    [scope + ".encounterEngineDefaultProfile", "custom"],
+    [scope + ".encounterEngineProfiles", JSON.stringify({ custom: { name: "Custom rules" } })],
+  ];
+  const stored = new Map(legacyValues);
+  const { definitions } = await registerSettings({ native: true, stored });
+  assert.equal(definitions.has(scope + ".encounterEngineEnabled"), false);
+  assert.equal(definitions.has(scope + ".encounterEngineDefaultProfile"), false);
+  assert.equal(definitions.get(scope + ".encounterEngineProfiles").config, false);
+  assert.equal(JSON.parse(game.settings.get(scope, "encounterEngineProfiles")).custom.name, "Custom rules");
+  assert.deepEqual([...stored], legacyValues);
+});
 
 test("all registered settings, static choices and configuration menus have English catalog entries", async () => {
   const { definitions, menus } = await registerSettings();

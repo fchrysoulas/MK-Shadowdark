@@ -9,7 +9,6 @@ const ENVIRONMENT_CHANGED_HOOK = "mkShadowdarkEnvironmentChanged";
 const ENVIRONMENT_SETTINGS = Object.freeze({
   defaultTable: "encounterEngineDefaultTableUuid",
   profiles: "encounterEngineProfiles",
-  defaultProfile: "encounterEngineDefaultProfile",
 });
 
 const DEFAULT_ENVIRONMENT_PROFILES = Object.freeze({

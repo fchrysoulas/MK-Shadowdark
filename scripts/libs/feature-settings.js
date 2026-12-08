@@ -1,7 +1,4 @@
-import {
-  DEFAULT_PROFILE_ID,
-  DEFAULT_PROFILES
-} from "../group-sheet/encounters/constants.js";
+import { DEFAULT_PROFILES } from "../group-sheet/encounters/constants.js";
 import { featureWindowTitle, localize, settingLabel } from "./settings-localization.js";
 
 const MODULE_ID = "mk-shadowdark";
@@ -350,14 +347,6 @@ Hooks.once("init", () => {
     default: 0
   });
 
-  registerSetting("encounterEngineEnabled", {
-    name: "MK_SHADOWDARK.settings.encounterEngineEnabled.name",
-    hint: "MK_SHADOWDARK.settings.encounterEngineEnabled.hint",
-    scope: "world",
-    config: false,
-    type: Boolean,
-    default: true
-  });
   registerSetting("encounterEngineDefaultTableUuid", {
     name: "MK_SHADOWDARK.settings.encounterEngineDefaultTableUuid.name",
     hint: "MK_SHADOWDARK.settings.encounterEngineDefaultTableUuid.hint",
@@ -365,14 +354,6 @@ Hooks.once("init", () => {
     config: false,
     type: String,
     default: ""
-  });
-  registerSetting("encounterEngineDefaultProfile", {
-    name: "MK_SHADOWDARK.settings.encounterEngineDefaultProfile.name",
-    hint: "MK_SHADOWDARK.settings.encounterEngineDefaultProfile.hint",
-    scope: "world",
-    config: false,
-    type: String,
-    default: DEFAULT_PROFILE_ID
   });
   registerSetting("encounterEngineWhisperToGm", {
     name: "MK_SHADOWDARK.settings.encounterEngineWhisperToGm.name",

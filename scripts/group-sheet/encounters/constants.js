@@ -1,6 +1,5 @@
 import {
   DEFAULT_ENVIRONMENT_PROFILES,
-  ENVIRONMENT_DEFAULT_PROFILE_ID,
   ENVIRONMENT_PROFILE_SCHEMA,
   ENVIRONMENT_SCENE_FLAG,
   ENVIRONMENT_SETTINGS,
@@ -19,9 +18,7 @@ export const SETTINGS = Object.freeze({
   profiles: ENVIRONMENT_SETTINGS.profiles,
   whisper: "encounterEngineWhisperToGm",
   showDice3d: "encounterEngineShowDice3d",
-  defaultProfile: ENVIRONMENT_SETTINGS.defaultProfile,
 });
 
-export const DEFAULT_PROFILE_ID = ENVIRONMENT_DEFAULT_PROFILE_ID;
 export const PROFILE_SCHEMA = ENVIRONMENT_PROFILE_SCHEMA;
 export const DEFAULT_PROFILES = DEFAULT_ENVIRONMENT_PROFILES;

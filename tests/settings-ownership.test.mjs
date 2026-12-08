@@ -74,7 +74,6 @@ test("shared feature registry owns all migrated setting keys", () => {
     "corpseTokenImage",
     "corpseTokenDebug",
     "corpseTokenMigrationVersion",
-    "encounterEngineEnabled",
     "encounterEngineProfiles"
   ]) {
     assert.match(source, new RegExp(`\\"${key}\\"`));

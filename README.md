@@ -218,6 +218,13 @@ The tools in this section are provided by the separate **MK-SD-GM-Tools** module
 
 Configure linked RollTables through **GM Screen → gear**. Encounter, Trap, and Hazard tables have separate assignments. Encounter rolls are manual; Foundry world time and Combat track time and rounds. Time Passes operates independently of Group Time and encounter automation.
 
+To show just the configured **Time Passes** splash to connected players, run this Foundry **Script** macro as GM with **MK-SD-GM-Tools** enabled. It skips the dice roll and leaves world time unchanged.
+
+```js
+const timePasses = game.modules.get("mk-sd-gm-tools").api.timePasses;
+await timePasses.broadcastSplash(timePasses.buildPayload());
+```
+
 ### Presentation and integrations
 
 | Feature | Summary |

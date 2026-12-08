@@ -137,55 +137,6 @@ export async function resolveUuid(uuid) {
   }
 }
 
-export async function availableRollTables() {
-  const tables = [];
-
-  for (const table of game.tables ?? []) {
-    tables.push({ uuid: table.uuid, name: table.name, group: "World" });
-  }
-
-  for (const pack of game.packs ?? []) {
-    const documentName = pack.documentName ?? pack.metadata?.type;
-    if (documentName !== "RollTable") continue;
-
-    try {
-      const index = await pack.getIndex({ fields: ["name"] });
-      for (const entry of index) {
-        tables.push({
-          uuid: `Compendium.${pack.collection}.RollTable.${entry._id}`,
-          name: entry.name,
-          group: pack.metadata?.label ?? pack.title ?? pack.collection,
-        });
-      }
-    } catch (indexError) {
-      warn(`Could not index RollTable pack ${pack.collection}`, indexError);
-    }
-  }
-
-  return tables.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
-}
-
-export function renderGroupedOptions(entries, selectedUuid = "") {
-  const grouped = new Map();
-  for (const entry of entries) {
-    if (!grouped.has(entry.group)) grouped.set(entry.group, []);
-    grouped.get(entry.group).push(entry);
-  }
-
-  const empty = `<option value="" ${selectedUuid ? "" : "selected"}>Automatic / not configured</option>`;
-  const groups = Array.from(grouped.entries()).map(([group, options]) => `
-    <optgroup label="${escapeHtml(group)}">
-      ${options.map(option => `
-        <option value="${escapeHtml(option.uuid)}" ${option.uuid === selectedUuid ? "selected" : ""}>
-          ${escapeHtml(option.name)}
-        </option>
-      `).join("")}
-    </optgroup>
-  `).join("");
-
-  return empty + groups;
-}
-
 export function readDialogForm(html) {
   const root = getRootElement(html);
   const form = root?.querySelector("form") ?? root;

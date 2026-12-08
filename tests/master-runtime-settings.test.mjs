@@ -99,5 +99,4 @@ test("Group Encounters uses its independent switch and keeps legacy storage unto
   assert.match(registration, /if \(isGroupEncountersEnabled\(\)\) bindEncounterCard/);
   assert.match(chat, /if \(!isGroupEncountersEnabled\(\)\) return null/);
   assert.match(staging, /if \(!isGroupEncountersEnabled\(\)\) return null/);
-  assert.match(source("scripts/libs/feature-settings.js"), /registerSetting\("encounterEngineEnabled"/);
 });

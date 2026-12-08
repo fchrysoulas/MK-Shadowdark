@@ -260,16 +260,16 @@
           <strong class="mk-bastion-vault-capacity"><i class="fas fa-weight-hanging" aria-hidden="true"></i> {{mk.bastion.vault.used}} / {{mk.bastion.vault.capacity}} slots</strong>
         </header>
 
-        <div class="mk-bastion-vault-grid" data-vault-dropzone="true" aria-label="Vault items">
+        {{#if mk.bastion.vault.pagination.hasPages}}
+        <nav class="mk-inventory-pagination" aria-label="{{localize 'MK_SHADOWDARK.inventoryPages.navigation'}}">
+          {{#if mk.bastion.vault.pagination.hasPrevious}}<button type="button" data-action="vault-page" data-page="{{mk.bastion.vault.pagination.previous}}">{{localize 'MK_SHADOWDARK.inventoryPages.previous'}}</button>{{/if}}
+          <span role="status">{{localize 'MK_SHADOWDARK.inventoryPages.range' first=mk.bastion.vault.pagination.first last=mk.bastion.vault.pagination.last total=mk.bastion.vault.pagination.total}}</span>
+          {{#if mk.bastion.vault.pagination.hasNext}}<button type="button" data-action="vault-page" data-page="{{mk.bastion.vault.pagination.next}}">{{localize 'MK_SHADOWDARK.inventoryPages.next'}}</button>{{/if}}
+        </nav>
+        {{/if}}
+        <div class="mk-stored-inventory-grid mk-bastion-vault-grid" data-vault-dropzone="true" aria-label="Vault items">
           {{#each mk.bastion.vault.items}}
-          <article class="mk-bastion-vault-item" data-vault-item-id="{{id}}" draggable="{{#if ../mk.canManageVault}}true{{else}}false{{/if}}" title="Drag to move {{name}} to another character sheet">
-            <button type="button" class="mk-bastion-vault-item-main" data-action="open-vault-item" data-vault-item-id="{{id}}" title="Open {{name}}">
-              <img src="{{img}}" alt="" aria-hidden="true">
-              <span class="mk-bastion-vault-item-name">{{name}}</span>
-              <span class="mk-bastion-vault-item-meta">{{type}} · {{slots}} slot{{#unless (eq slots 1)}}s{{/unless}}</span>
-              <span class="mk-bastion-vault-item-quantity">Qty {{quantity}}</span>
-            </button>
-          </article>
+          {{> "modules/mk-shadowdark/templates/partials/stored-inventory-item.hbs" this rowClass="mk-bastion-vault-item" openAction="open-vault-item" vault=true draggable=../mk.canManageVault canManage=../mk.canManageVault}}
           {{else}}
           <div class="mk-bastion-vault-empty">
             <i class="fas fa-box-open" aria-hidden="true"></i>

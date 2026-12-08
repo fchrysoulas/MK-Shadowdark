@@ -8,6 +8,7 @@ import {
   TRAVEL_DEFAULT_ACTIVITY_KEY,
 } from "./constants.js";
 import { canUserControlActor, getModuleFlag, normalizeActorUuids, resolveActorFromUuid } from "./actors.js";
+import { countTrainedCrew } from "../libs/boat-rules.js";
 import { getActorClassName } from "./inventory.js";
 import { getTravelProgressDurationMs } from "./group-settings.js";
 import { clampNumber, hasOwn } from "./utils.js";
@@ -417,7 +418,8 @@ function normalizeBoatAssignments(value, boatUuids) {
         if (!uuid || seen.has(uuid)) return [];
         seen.add(uuid);
         const quantity = Number(entry.quantity);
-        return [{ actorUuid: uuid, quantity: kind !== "passengers" && Number.isFinite(quantity) ? Math.max(1, Math.floor(quantity)) : 1 }];
+        return [{ actorUuid: uuid, quantity: kind !== "passengers" && Number.isFinite(quantity) ? Math.max(1, Math.floor(quantity)) : 1,
+          ...(typeof entry.role === "string" ? { role: entry.role } : {}) }];
       });
     }
     return assignment;
@@ -425,10 +427,7 @@ function normalizeBoatAssignments(value, boatUuids) {
 }
 
 function getBoatCrewSlots(assignment) {
-  return ["crew", "warbands"].reduce((slots, kind) => slots + (
-    (assignment?.[kind] ?? []).reduce((total, entry) => total + entry.quantity, 0)
-    * (kind === "warbands" ? 20 : 1)
-  ), 0);
+  return countTrainedCrew(assignment?.crew);
 }
 
 function normalizeCompanions(value) {

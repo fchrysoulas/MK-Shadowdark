@@ -22,7 +22,7 @@ function fixture(initial = {}) {
 test("sheet themes default to Dark before settings are ready and reject invalid stored values", () => {
   for (const game of [undefined, {}, { settings: { get() { throw new Error("not ready"); } } }]) {
     globalThis.game = game;
-    for (const kind of ["group", "bastion"]) {
+    for (const kind of ["group", "boat", "bastion"]) {
       const theme = getSheetTheme(kind);
       assert.equal(theme.value, "dark");
       assert.equal(theme.isLight, false);
@@ -35,7 +35,7 @@ test("sheet themes default to Dark before settings are ready and reject invalid 
 });
 
 test("toggling a sheet saves only its own client preference and supports both directions", async () => {
-  const { writes } = fixture({ groupSheetTheme: "dark", bastionSheetTheme: "light" });
+  const { writes } = fixture({ groupSheetTheme: "dark", boatSheetTheme: "dark", bastionSheetTheme: "light" });
   assert.equal(await toggleSheetTheme("group"), "light");
   assert.equal(getSheetTheme("bastion").value, "light");
   assert.deepEqual(getSheetTheme("group").classes, ["mk-themed-sheet", "mk-sheet-theme-light"]);
@@ -44,15 +44,22 @@ test("toggling a sheet saves only its own client preference and supports both di
   assert.equal(await toggleSheetTheme("bastion"), "dark");
   assert.equal(getSheetTheme("group").value, "light");
   assert.equal(await toggleSheetTheme("group"), "dark");
+  assert.equal(getSheetTheme("boat").value, "dark");
+  assert.equal(await toggleSheetTheme("boat"), "light");
+  assert.equal(getSheetTheme("group").value, "dark");
+  assert.equal(getSheetTheme("bastion").value, "dark");
+  assert.equal(await toggleSheetTheme("boat"), "dark");
   assert.deepEqual(writes, [
     { module: "mk-shadowdark", key: "groupSheetTheme", value: "light" },
     { module: "mk-shadowdark", key: "bastionSheetTheme", value: "dark" },
     { module: "mk-shadowdark", key: "groupSheetTheme", value: "dark" },
+    { module: "mk-shadowdark", key: "boatSheetTheme", value: "light" },
+    { module: "mk-shadowdark", key: "boatSheetTheme", value: "dark" },
   ]);
-  for (const kind of ["unknown", "boat", "__proto__", undefined]) {
+  for (const kind of ["unknown", "__proto__", undefined]) {
     await assert.rejects(toggleSheetTheme(kind), /Unknown sheet theme/);
   }
-  assert.equal(writes.length, 3);
+  assert.equal(writes.length, 5);
 });
 
 test("observers can use the theme button while editing controls remain disabled", async () => {
@@ -66,16 +73,16 @@ test("observers can use the theme button while editing controls remain disabled"
   const editor = { disabled: true };
   bindSheetThemeToggle({ jquery: true, 0: {
     querySelectorAll(selector) { assert.equal(selector, "[data-action='toggle-sheet-theme']"); return [button]; },
-  } }, "bastion");
+  } }, "boat");
   assert.equal(button.disabled, false);
   let prevented = 0;
   await listeners.get("click")({ preventDefault() { prevented++; }, stopPropagation() { prevented++; } });
   assert.equal(prevented, 2);
   assert.equal(button.disabled, false);
   assert.equal(editor.disabled, true);
-  assert.deepEqual(writes, [{ module: "mk-shadowdark", key: "bastionSheetTheme", value: "light" }]);
+  assert.deepEqual(writes, [{ module: "mk-shadowdark", key: "boatSheetTheme", value: "light" }]);
   button.disabled = true;
-  bindSheetThemeToggle({ nodeType: 1, 0: editor, querySelectorAll: () => [button] }, "bastion");
+  bindSheetThemeToggle({ nodeType: 1, 0: editor, querySelectorAll: () => [button] }, "boat");
   assert.equal(button.disabled, false, "A native form's indexed input must not replace the form root");
 });
 
@@ -110,8 +117,7 @@ test("shared settings register separate client themes and refresh open actor she
   }
   await import("../scripts/libs/settings.js");
   init();
-  assert.equal(registered.has("mk-shadowdark.boatSheetTheme"), false);
-  for (const key of ["groupSheetTheme", "bastionSheetTheme"]) {
+  for (const key of ["groupSheetTheme", "boatSheetTheme", "bastionSheetTheme"]) {
     const setting = registered.get(`mk-shadowdark.${key}`);
     assert.equal(setting.scope, "client");
     assert.equal(setting.default, "dark");
@@ -121,5 +127,5 @@ test("shared settings register separate client themes and refresh open actor she
     assert.ok(translations[setting.hint]);
     setting.onChange("light");
   }
-  assert.deepEqual(renders, [["group", false], ["bastion", false], ["group", false], ["bastion", false]]);
+  assert.deepEqual(renders, [["group", false], ["bastion", false], ["group", false], ["bastion", false], ["group", false], ["bastion", false]]);
 });

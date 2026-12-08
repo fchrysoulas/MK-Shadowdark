@@ -86,7 +86,7 @@ async function transferVaultItemToActor(actor, data, { allowStorage = false, can
   }
 
   const selection = data?.[MODULE_ID]?.cargoTransfer
-    ? getGroupItemSelection(source.sourceItem, getVaultTransferData(data))
+    ? getGroupItemSelection(source.sourceItem, getVaultTransferData(data), { allowWholeStack: true, requireQuantity: true })
     : getGroupItemSelection(source.sourceItem, {}, { allowWholeStack: true });
   if (!selection) {
     if (data?.[MODULE_ID]?.cargoTransfer) globalThis.ui?.notifications?.warn?.(
@@ -95,7 +95,7 @@ async function transferVaultItemToActor(actor, data, { allowStorage = false, can
     return null;
   }
   if (typeof source.sourceItem.toObject !== "function" || (canReceive && !canReceive(source.sourceItem, selection))) return null;
-  return transferStoredInventoryItem(actor, source.sourceItem, selection, { wholeStack: !data?.[MODULE_ID]?.cargoTransfer });
+  return transferStoredInventoryItem(actor, source.sourceItem, selection, { wholeStack: selection.remaining === 0 });
 }
 
 function handleVaultTransferDrop(actor, _sheet, data) {

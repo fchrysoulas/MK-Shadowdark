@@ -433,19 +433,11 @@
               {{#if mk.inventory.pagination.hasNext}}<button type="button" data-action="inventory-page" data-page="{{mk.inventory.pagination.next}}">{{localize 'MK_SHADOWDARK.inventoryPages.next'}}</button>{{/if}}
             </nav>
             {{/if}}
-            <div class="mk-shared-items-grid {{#unless mk.inventory.hasItems}}is-empty{{/unless}}" aria-label="Shared inventory items">
+            <div class="mk-stored-inventory-grid mk-shared-items-grid {{#unless mk.inventory.hasItems}}is-empty{{/unless}}" aria-label="Shared inventory items">
               {{#each mk.inventory.items}}
-              <article class="mk-shared-item-row" data-item-id="{{id}}" data-item-quantity="{{quantity}}" data-source-quantity="{{sourceQuantity}}" title="{{localize 'MK_SHADOWDARK.groupSheet.inventory.cardHint'}}">
-                <div class="mk-shared-item-name-cell">
-                  <img src="{{img}}" alt="{{name}}" data-action="open-item" draggable="false">
-                  <button type="button" class="mk-inventory-name" data-action="open-item" title="Open {{name}}">{{name}}</button>
-                  <span class="mk-shared-item-meta">{{slots}} slot{{#unless (eq slots 1)}}s{{/unless}}</span>
-                </div>
-
-                {{#if stackable}}<span class="mk-shared-item-stack" title="{{localize 'MK_SHADOWDARK.groupSheet.inventory.stackHint'}}">{{quantity}}/{{stackLimit}}</span>{{/if}}
-              </article>
+              {{> "modules/mk-shadowdark/templates/partials/stored-inventory-item.hbs" this rowClass="mk-shared-item-row" openAction="open-item" draggable=../mk.canDragInventory canManage=../mk.canManageInventory}}
               {{else}}
-              <div class="mk-shared-items-empty">{{localize 'MK_SHADOWDARK.groupSheet.help.shared-items.empty'}}</div>
+              <div class="mk-stored-inventory-empty">{{localize 'MK_SHADOWDARK.groupSheet.help.shared-items.empty'}}</div>
               {{/each}}
             </div>
           </section>
@@ -641,7 +633,7 @@
               <div class="mk-boat-properties">
                 <span>{{localize "MK_SHADOWDARK.boat.ac"}} <strong>{{ac}}</strong></span>
                 <span>{{localize "MK_SHADOWDARK.boat.hull"}} <strong>{{hull.value}}/{{hull.max}}</strong></span>
-                <span>{{localize "MK_SHADOWDARK.boat.crew"}} <strong>{{crewSlotsUsed}}/{{crewSlotCapacity}}</strong></span>
+                <span>{{localize "MK_SHADOWDARK.boat.crew"}} <strong>{{crewSlotsUsed}}{{#if requiresCrew}}/{{minimumCrew}}{{/if}}</strong></span>
                 <span>{{localize "MK_SHADOWDARK.boat.passengerLabel"}} <strong>{{passengerCount}}/{{passengerCapacity}}</strong></span>
                 {{#if effectiveSpeed}}<span>{{localize "MK_SHADOWDARK.boat.headerSpeed"}} <strong>{{effectiveSpeed}}</strong></span>{{/if}}
                 <span title="{{localize 'MK_SHADOWDARK.boat.cargoCapacity'}}">{{localize "MK_SHADOWDARK.boat.cargo"}} <strong>{{cargo.used}}/{{cargo.capacity}}</strong></span>
@@ -657,11 +649,12 @@
                 <input type="text" value="{{captainName}}" placeholder="Captain's name" data-action="change-boat" data-boat-field="captainName" {{#unless ../mk.canEditGroup}}disabled{{/unless}}>
               </label>
               <div class="mk-boat-capacity {{#if overCapacity}}is-over-capacity{{/if}}" aria-live="polite">
-                <span>Crew slots used</span>
+                <span>{{localize "MK_SHADOWDARK.boat.crew"}}</span>
                 {{#if available}}
-                <strong>{{crewSlotsUsed}} / {{crewSlotCapacity}}</strong>
+                <strong>{{crewSlotsUsed}}{{#if requiresCrew}} / {{minimumCrew}} {{localize "MK_SHADOWDARK.boat.required"}}{{/if}}</strong>
                 {{#if effectiveSpeed}}<small>{{localize "MK_SHADOWDARK.boat.headerSpeed"}} {{effectiveSpeed}}</small>{{/if}}
-                <small>{{#if overCapacity}}{{crewSlotsOver}} over capacity{{else}}{{crewSlotsRemaining}} free{{/if}} · Capacity equals maximum ship HP</small>
+                <small>{{localize "MK_SHADOWDARK.boat.passengerLabel"}} {{passengerCount}} / {{passengerCapacity}}{{#if overCapacity}} · {{crewSlotsOver}} {{localize "MK_SHADOWDARK.boat.overCapacity"}}{{/if}}</small>
+                <label>{{localize "MK_SHADOWDARK.boat.minimumCrewLabel"}} <input type="number" min="0" step="1" value="{{minimumCrew}}" data-action="change-boat" data-boat-field="minimumCrew" {{#unless ../mk.canEditGroup}}disabled{{/unless}}></label>
                 {{else}}
                 <strong>{{crewSlotsUsed}}</strong>
                 <small>Capacity unavailable</small>
@@ -683,6 +676,7 @@
                       <span>Qty</span>
                       <input type="number" value="{{quantity}}" min="1" step="1" data-action="change-boat" data-boat-field="quantity" {{#unless ../../../mk.canEditGroup}}disabled{{/unless}}>
                     </label>{{/unless}}
+                    <label class="mk-boat-assignment-role"><span>{{localize "MK_SHADOWDARK.boat.role"}}</span><select data-action="change-boat" data-boat-field="role" {{#unless ../../../mk.canEditGroup}}disabled{{/unless}}>{{#each roleChoices}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
                     {{#if ../../../mk.canEditGroup}}<button type="button" class="mk-boat-assignment-remove" data-action="remove-boat-assignment" title="Unassign {{name}}" aria-label="Unassign {{name}}"><i class="fas fa-xmark"></i></button>{{/if}}
                   </div>
                   {{/each}}

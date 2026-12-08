@@ -1,9 +1,9 @@
 import { getModuleFlag } from "./actors.js";
-import { getBoatCrewSlots } from "./activities.js";
+import { boatRoleChoices, getBoatOperation, getBoatPassengerCapacity, getBoatPassengerCount } from "../libs/boat-rules.js";
 import { mapRenderEntries } from "./render-members.js";
 import { BASTION_ACTOR_TYPE } from "../bastion-sheet/constants.js";
-import { BOAT_ACTOR_TYPE, BOAT_PASSENGER_CAPACITY, boatLabel } from "../boat-sheet/constants.js";
-import { getBoatCrew, countCrew, crewMinimum, boatSpeed } from "../boat-sheet/crew.js";
+import { BOAT_ACTOR_TYPE, boatLabel } from "../boat-sheet/constants.js";
+import { getBoatCrew, boatSpeed } from "../boat-sheet/crew.js";
 import { buildGearInventoryData } from "../libs/inventory-slots.js";
 
 const GROUP_ACTOR_LINKS = Object.freeze({
@@ -137,7 +137,7 @@ export function buildAssetSummary(data) {
           ...boat,
           detail: [
             boat.captainName ? `Captain: ${boat.captainName}` : "",
-            boat.available ? `${boat.crewSlotsUsed}/${boat.crewSlotCapacity} crew slots` : "",
+            boat.available ? `${boat.crewSlotsUsed} ${boatLabel("crew")}` : "",
           ].filter(Boolean).join(" · "),
           assignments: boat.assignmentSections.filter(section => section.hasEntries).map(section => ({
             label: section.label,
@@ -166,18 +166,17 @@ export async function buildGroupActorLinks(sheet, groupData, kind, resolveActor)
     for (const uuid of groupData[kind]) {
       const card = await sheet._buildLinkedActorCard(uuid, definition.type, definition.label, resolveActor);
       if (kind === "boats") {
-        card.passengerCapacity = BOAT_PASSENGER_CAPACITY;
         const linkedBoat = card.available ? await sheet._resolveLinkedActor(uuid, definition.type, resolveActor) : null;
+        card.passengerCapacity = getBoatPassengerCapacity(linkedBoat);
         if (linkedBoat?.type === BOAT_ACTOR_TYPE) {
           const crew = getBoatCrew(linkedBoat);
           card.isBoatActor = true;
           card.vesselType = String(linkedBoat.system?.vesselType ?? "").trim();
           card.captainName = "";
-          card.crewSlotsUsed = countCrew(crew);
-          card.crewSlotCapacity = Number(linkedBoat.system?.crewCapacity ?? 0);
+          Object.assign(card, getBoatOperation(linkedBoat, crew));
+          card.crewSlotsUsed = card.crewCount;
+          card.crewSlotCapacity = card.minimumCrew;
           card.passengerCount = getBoatCrew(linkedBoat, "passengers").length;
-          card.minimumCrew = crewMinimum(card.crewSlotCapacity);
-          card.shortCrew = card.crewSlotsUsed < card.minimumCrew;
           card.effectiveSpeed = boatSpeed(linkedBoat.system?.speed, card.shortCrew);
           card.hull = linkedBoat.system?.attributes?.hp ?? {};
           card.ac = linkedBoat.system?.attributes?.ac?.value ?? 0;
@@ -199,24 +198,24 @@ export async function buildGroupActorLinks(sheet, groupData, kind, resolveActor)
           for (const entry of assignment[assignmentKind]) {
             assigned.push({
               ...await sheet._buildLinkedActorCard(entry.actorUuid, passenger ? ["Player", "NPC"] : "NPC", passenger ? "passenger" : assignmentKind === "crew" ? "crew member" : "warband", resolveActor),
-              quantity: entry.quantity,
+              quantity: entry.quantity, roleChoices: boatRoleChoices(entry.role, assignmentKind === "crew" ? "crew" : "passengers"),
             });
           }
           card.assignmentSections.push({
             kind: assignmentKind,
             passenger, label: passenger ? boatLabel("passengerLabel") : assignmentKind === "crew" ? "Crew" : "Warbands",
-            slotRule: passenger ? `${assigned.length}/${BOAT_PASSENGER_CAPACITY}` : assignmentKind === "crew" ? "1 crew slot each" : "20 crew slots each",
+            slotRule: passenger ? `${assignment.passengers.length}/${card.passengerCapacity}` : boatLabel(assignmentKind === "crew" ? "trainedCrewRule" : "warbandPassengerRule"),
             entries: assigned,
             hasEntries: assigned.length > 0,
           });
         }
-        card.crewSlotsUsed = getBoatCrewSlots(assignment);
-        card.crewSlotCapacity = sheet._getBoatCrewCapacity(linkedBoat);
-        card.minimumCrew = crewMinimum(card.crewSlotCapacity);
-        card.shortCrew = card.available && card.crewSlotsUsed < card.minimumCrew;
+        Object.assign(card, getBoatOperation(linkedBoat, assignment.crew));
+        card.crewSlotsUsed = card.crewCount;
+        card.crewSlotCapacity = card.minimumCrew;
+        card.passengerCount = getBoatPassengerCount(assignment);
         card.effectiveSpeed = boatSpeed(linkedBoat?.system?.move, card.shortCrew);
-        card.crewSlotsRemaining = Math.max(0, card.crewSlotCapacity - card.crewSlotsUsed);
-        card.crewSlotsOver = Math.max(0, card.crewSlotsUsed - card.crewSlotCapacity);
+        card.crewSlotsRemaining = Math.max(0, card.passengerCapacity - card.passengerCount);
+        card.crewSlotsOver = Math.max(0, card.passengerCount - card.passengerCapacity);
         card.overCapacity = card.available && card.crewSlotsOver > 0;
       }
       entries.push(card);

@@ -1,6 +1,7 @@
 /* Fixed styles for displaying weapon attack properties on a second line. */
 
 .shadowdark.sheet.player .tab-abilities .attack a.rollable.mk-attack-formatted,
+.mk-boat-sheet .mk-boat-npc-display a.rollable.mk-attack-formatted,
 .shadowdark.sheet.npc .tab-abilities .attack a.rollable.mk-attack-formatted {
   display: flex;
   align-items: flex-start;
@@ -11,12 +12,14 @@
 }
 
 .shadowdark.sheet.player .tab-abilities .attack a.rollable.mk-attack-formatted > i,
+.mk-boat-sheet .mk-boat-npc-display a.rollable.mk-attack-formatted > i,
 .shadowdark.sheet.npc .tab-abilities .attack a.rollable.mk-attack-formatted > i {
   flex: 0 0 auto;
   margin-top: 0.12rem;
 }
 
 .shadowdark.sheet.player .tab-abilities .attack a.rollable.mk-attack-formatted .mk-attack-lines,
+.mk-boat-sheet .mk-boat-npc-display a.rollable.mk-attack-formatted .mk-attack-lines,
 .shadowdark.sheet.npc .tab-abilities .attack a.rollable.mk-attack-formatted .mk-attack-lines {
   display: inline-flex;
   flex-direction: column;
@@ -26,12 +29,14 @@
 }
 
 .shadowdark.sheet.player .tab-abilities .attack a.rollable.mk-attack-formatted .mk-attack-main-line,
+.mk-boat-sheet .mk-boat-npc-display a.rollable.mk-attack-formatted .mk-attack-main-line,
 .shadowdark.sheet.npc .tab-abilities .attack a.rollable.mk-attack-formatted .mk-attack-main-line {
   display: block;
   white-space: normal;
 }
 
 .shadowdark.sheet.player .tab-abilities .attack a.rollable.mk-attack-formatted .mk-attack-properties-line,
+.mk-boat-sheet .mk-boat-npc-display a.rollable.mk-attack-formatted .mk-attack-properties-line,
 .shadowdark.sheet.npc .tab-abilities .attack a.rollable.mk-attack-formatted .mk-attack-properties-line {
   display: block;
   margin-top: 0.12rem;

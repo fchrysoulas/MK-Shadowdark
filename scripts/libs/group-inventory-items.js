@@ -10,14 +10,15 @@ function getGroupItemStackLimit(item) {
   return Number.isFinite(value) ? Math.max(1, Math.floor(value)) : 1;
 }
 
-function getGroupItemSelection(item, selection = {}, { allowWholeStack = false } = {}) {
+function getGroupItemSelection(item, selection = {}, { allowWholeStack = false, requireQuantity = false } = {}) {
   const sourceQuantity = getGroupItemQuantity(item);
-  if (allowWholeStack && selection.quantity === undefined && selection.sourceQuantity === undefined) {
+  if (allowWholeStack && !requireQuantity && selection.quantity === undefined && selection.sourceQuantity === undefined) {
     return { quantity: sourceQuantity, sourceQuantity, remaining: 0 };
   }
   const quantity = Number(selection.quantity);
   const expected = Number(selection.sourceQuantity);
-  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > getGroupItemStackLimit(item)
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || (quantity > getGroupItemStackLimit(item)
+    && !(allowWholeStack && quantity === sourceQuantity))
     || !Number.isSafeInteger(expected) || expected !== sourceQuantity || quantity > sourceQuantity) return null;
   return { quantity, sourceQuantity, remaining: sourceQuantity - quantity };
 }

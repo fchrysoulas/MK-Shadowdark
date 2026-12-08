@@ -1,5 +1,6 @@
 import { boatLabel } from "./constants.js";
 import { CAMPING_MEMBER_DRAG_TYPE } from "../group-sheet/constants.js";
+import { boatRoleChoices, normalizeBoatRole } from "../libs/boat-rules.js";
 
 function draggedPartyMember(event) {
   const transfer = (event.originalEvent ?? event).dataTransfer;
@@ -54,23 +55,18 @@ function countCrew(entries) {
   return entries.reduce((total, entry) => total + (entry.quantity ?? 1), 0);
 }
 
-function crewMinimum(capacity) {
-  return Math.ceil(Math.max(0, Number(capacity) || 0) / 2);
-}
-
 function boatSpeed(speed, shortCrew) {
   const base = String(speed ?? "").trim();
-  if (!shortCrew || !base) return base;
-  // Only halve an unambiguous leading speed. Preserve narrative speeds and compound rates.
-  const simple = /^(\d+(?:\.\d+)?)([^\d]*)$/u.exec(base);
-  return simple ? `${Number(simple[1]) / 2}${simple[2]}` : boatLabel("halfOfSpeed", { speed: base });
+  return shortCrew ? boatLabel("cannotMove") : base;
 }
 
 async function buildBoatCrewData(actor, roster = "crew") {
   return Promise.all(getBoatCrew(actor, roster).map(async entry => {
     const linked = await resolveCrewActor(entry.actorUuid);
-    return { ...entry, crewQuantity: entry.quantity ?? 1, isNpc: linked?.type === "NPC", name: linked?.name ?? entry.name, img: linked?.img ?? "icons/svg/mystery-man.svg", available: Boolean(linked) };
+    const roleChoices = boatRoleChoices(entry.role, roster);
+    return { ...entry, role: normalizeBoatRole(entry.role, roster), roleChoices, roleLabel: roleChoices.find(role => role.selected)?.label,
+      crewQuantity: entry.quantity ?? 1, isNpc: linked?.type === "NPC", name: linked?.name ?? entry.name, img: linked?.img ?? "icons/svg/mystery-man.svg", available: Boolean(linked) };
   }));
 }
 
-export { getBoatCrew, resolveAboardActor, resolveCrewActor, buildBoatCrewData, getBoardingPassengers, draggedPartyMember, isParty, countCrew, crewMinimum, boatSpeed };
+export { getBoatCrew, resolveAboardActor, resolveCrewActor, buildBoatCrewData, getBoardingPassengers, draggedPartyMember, isParty, countCrew, boatSpeed };

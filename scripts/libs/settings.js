@@ -206,7 +206,7 @@ import { featureWindowTitle, localize, settingLabel } from "./settings-localizat
       hint: "MK_SHADOWDARK.menus.groupSheet.hint",
       icon: "fas fa-users",
       settings: [
-        "enableGroupActors", "groupEncountersEnabled", "groupSheetTheme", "bastionSheetTheme", "groupSheetAssignedTokenSize", "groupSheetMemberPortraitSize", "groupSheetActivityColumns", "groupSheetCampingFoodKeywords",
+        "enableGroupActors", "groupEncountersEnabled", "groupSheetTheme", "boatSheetTheme", "bastionSheetTheme", "groupSheetAssignedTokenSize", "groupSheetMemberPortraitSize", "groupSheetActivityColumns", "groupSheetCampingFoodKeywords",
         "groupSheetCampingTorchKeywords", "groupSheetTabBackgroundTraveling", "groupSheetTabBackgroundCamping", "groupSheetTabBackgroundInventory",
         "groupSheetTabBackgroundHirelings", "groupSheetTabBackgroundMounts", "groupSheetTravelProgressDurationMs",
         "groupSheetWeatherTemperatureTable", "groupSheetWeatherWindSpeedTable"
@@ -218,7 +218,7 @@ import { featureWindowTitle, localize, settingLabel } from "./settings-localizat
         },
         {
           title: "MK_SHADOWDARK.sheetTheme.appearance",
-          settings: ["groupSheetTheme", "bastionSheetTheme"]
+          settings: ["groupSheetTheme", "boatSheetTheme", "bastionSheetTheme"]
         },
         {
           title: "MK_SHADOWDARK.menus.sections.camping",
@@ -1580,7 +1580,7 @@ import { featureWindowTitle, localize, settingLabel } from "./settings-localizat
       default: true
     });
 
-    for (const [key, sheet] of [["groupSheetTheme", "group"], ["bastionSheetTheme", "bastion"]]) {
+    for (const [key, sheet] of [["groupSheetTheme", "group"], ["boatSheetTheme", "boat"], ["bastionSheetTheme", "bastion"]]) {
       registerSetting(key, {
         name: `MK_SHADOWDARK.sheetTheme.${sheet}Name`,
         hint: `MK_SHADOWDARK.sheetTheme.${sheet}Hint`,

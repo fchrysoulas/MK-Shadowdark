@@ -1,11 +1,9 @@
 import { resolveActorFromUuid } from "./actors.js";
 import { getGroupData } from "./activities.js";
-import { queueGroupInventoryMutation } from "../libs/group-inventory-transfer.js";
-import { getGroupItemQuantity, getGroupItemSelection } from "../libs/group-inventory-items.js";
+import { getGroupItemQuantity } from "../libs/group-inventory-items.js";
 import { depositGroupItem } from "../libs/stored-inventory-service.js";
-import { confirmGmDialog } from "../libs/dialog-v2.js";
-import { escapeHtml, numberOrZero } from "./utils.js";
-import { getSheetTheme } from "../libs/sheet-themes.js";
+import { deleteStoredInventoryItem } from "../libs/stored-inventory-ui.js";
+import { numberOrZero } from "./utils.js";
 
 export async function addItemToGroup(sheet, item) {
   if (!item || item.parent?.uuid === sheet.actor.uuid) return;
@@ -42,32 +40,9 @@ export async function addItemToGroup(sheet, item) {
 }
 
 export async function trashInventoryCard(sheet, row) {
-  if (!sheet.isEditable || !game.user?.isGM) return false;
-  const { itemId, itemQuantity: quantity, sourceQuantity } = row?.dataset ?? {};
-  const item = sheet.actor.items.get(itemId);
-  const selection = item && getGroupItemSelection(item, { quantity, sourceQuantity });
-  if (!selection) return false;
-  const confirmed = await confirmGmDialog({
-    title: game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.trashTitle"),
-    content: game.i18n.format("MK_SHADOWDARK.groupSheet.inventory.trashPrompt", {
-      name: escapeHtml(item.name), quantity: selection.quantity,
-    }),
-    yes: { label: game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.trash") },
-    no: { label: game.i18n.localize("MK_SHADOWDARK.groupSheet.help.close"), default: true },
-    classes: ["mk-group-item-trash-dialog", ...getSheetTheme("group").classes],
-  });
-  if (!confirmed) return false;
-  return queueGroupInventoryMutation(async () => {
-    // Recheck after confirmation and serialize with player transfers on the GM client.
-    const current = sheet.actor.items.get(itemId);
-    const selected = current === item && getGroupItemSelection(current, { quantity, sourceQuantity });
-    if (!sheet.isEditable || !game.user?.isGM || !selected) {
-      ui.notifications?.warn?.(game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.changed"));
-      return false;
-    }
-    if (selected.remaining > 0) await current.update({ "system.quantity": selected.remaining });
-    else await sheet.actor.deleteEmbeddedDocuments("Item", [itemId]);
-    return true;
+  return deleteStoredInventoryItem(sheet, row, {
+    theme: "group", itemIdKey: "itemId",
+    canManage: () => Boolean(sheet.isEditable && globalThis.game?.user?.isGM),
   });
 }
 

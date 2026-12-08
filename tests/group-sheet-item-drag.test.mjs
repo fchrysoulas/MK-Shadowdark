@@ -30,8 +30,10 @@ test("shared item rows are configured as Item drag sources", () => {
   assert.equal(handler.dropSelector, ".mk-group-sheet");
 
   const template = readFileSync(new URL("../templates/group-sheet.hbs", import.meta.url), "utf8");
-  assert.match(template, /class="mk-shared-item-row" data-item-id="{{id}}"/);
-  assert.match(template, /<img[^>]+data-action="open-item"[^>]+draggable="false"/);
+  assert.match(template, /stored-inventory-item\.hbs" this rowClass="mk-shared-item-row" openAction="open-item"/);
+  const partial = readFileSync(new URL("../templates/partials/stored-inventory-item.hbs", import.meta.url), "utf8");
+  assert.match(partial, /data-item-id="{{id}}"/);
+  assert.match(partial, /<img[^>]+draggable="false"/);
 });
 
 test("shared Item drags carry a namespaced move request and native Item UUID", () => {

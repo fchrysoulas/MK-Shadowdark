@@ -1,17 +1,17 @@
-<form class="mk-boat-sheet {{cssClass}}" autocomplete="off">
-  <header class="SD-header mk-boat-sheet-header">
-    <img class="portrait mk-boat-image" src="{{actor.img}}" data-edit="img" title="{{actor.name}}" alt="{{actor.name}}">
-    <div class="SD-title mk-boat-title-block">
+<form class="mk-boat-sheet {{mk.theme.className}} {{cssClass}}" autocomplete="off">
+  <header class="mk-boat-sheet-header">
+    <img class="mk-boat-image" src="{{actor.img}}" data-edit="img" title="{{actor.name}}" alt="{{actor.name}}">
+    <div class="mk-boat-title-block">
       <input class="mk-boat-name" name="name" type="text" value="{{actor.name}}" aria-label="{{localize 'MK_SHADOWDARK.boat.name'}}">
       {{#if (or mk.system.vesselType mk.system.speed)}}<span class="mk-boat-subtitle">{{mk.system.vesselType}}{{#if mk.system.speed}}{{#if mk.system.vesselType}} · {{/if}}{{localize "MK_SHADOWDARK.boat.headerSpeed"}} {{mk.effectiveSpeed}}{{/if}}</span>{{/if}}
     </div>
     <div class="mk-boat-header-stats">
       <label class="mk-boat-ac-field">
-        <span>{{localize "MK_SHADOWDARK.boat.ac"}}</span>
+        <span><i class="fas fa-shield-halved" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.ac"}}</span>
         <input name="system.attributes.ac.value" type="number" min="0" step="1" value="{{mk.system.attributes.ac.value}}" aria-label="{{localize 'MK_SHADOWDARK.boat.ac'}}" {{#unless mk.canEdit}}disabled{{/unless}}>
       </label>
       <div class="mk-boat-hp-field" role="group" aria-label="{{localize 'MK_SHADOWDARK.boat.hull'}}">
-        <span>{{localize "MK_SHADOWDARK.boat.hull"}}</span>
+        <span><i class="fas fa-ship" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.hull"}}</span>
         <div class="mk-boat-hull-values">
           <input name="system.attributes.hp.value" type="number" min="0" step="1" value="{{mk.system.attributes.hp.value}}" aria-label="{{localize 'MK_SHADOWDARK.boat.currentHull'}}" {{#unless mk.canEdit}}disabled{{/unless}}>
           <span aria-hidden="true">/</span>
@@ -19,53 +19,53 @@
         </div>
       </div>
     </div>
+    <button type="button" class="mk-sheet-theme-toggle" data-action="toggle-sheet-theme" title="{{mk.theme.toggleLabel}}" aria-label="{{mk.theme.toggleLabel}}" aria-pressed="{{mk.theme.isLight}}"><i class="fas {{mk.theme.toggleIcon}}" aria-hidden="true"></i></button>
     {{#if mk.repairEstimate}}
     <div class="mk-boat-repair"><span>{{mk.repairEstimate}}</span>{{#if mk.canManageAsGM}}<button type="button" data-action="repair-hull">{{localize "MK_SHADOWDARK.boat.repairHull"}}</button>{{/if}}</div>
     {{/if}}
   </header>
-  <nav class="SD-nav mk-boat-nav tabs" data-group="primary">
-    <a class="navigation-tab item active" data-tab="overview">{{localize "MK_SHADOWDARK.boat.overview"}}</a>
-    <a class="navigation-tab item" data-tab="crew">{{localize "MK_SHADOWDARK.boat.aboard"}} <small>{{mk.aboardCount}}</small></a>
-    <a class="navigation-tab item" data-tab="cargo">{{localize "MK_SHADOWDARK.boat.cargo"}} <small>{{mk.cargo.used}}/{{mk.cargo.capacity}}</small></a>
-    <a class="navigation-tab item" data-tab="tab-notes">{{localize "MK_SHADOWDARK.boat.notes"}}</a>
-    <a class="navigation-tab item" data-tab="tab-effects">{{localize "SHADOWDARK.sheet.item.tab.effects"}}</a>
+  <nav class="mk-boat-nav tabs" data-group="primary">
+    <a class="item active" data-tab="overview"><i class="fas fa-ship" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.overview"}}</a>
+    <a class="item" data-tab="crew"><i class="fas fa-users" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.aboard"}} <small>{{mk.aboardCount}}</small></a>
+    <a class="item" data-tab="cargo"><i class="fas fa-box-open" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.cargo"}} <small>{{mk.cargo.used}}/{{mk.cargo.capacity}}</small></a>
+    <a class="item" data-tab="tab-notes"><i class="fas fa-book-open" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.notes"}}</a>
+    <a class="item" data-tab="tab-effects"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> {{localize "SHADOWDARK.sheet.item.tab.effects"}}</a>
   </nav>
   <section class="mk-boat-content">
     <div class="tab mk-boat-tab-body active" data-group="primary" data-tab="overview">
       <div class="mk-boat-overview-layout">
         <aside class="mk-boat-sidebar">
           <div class="mk-boat-fields">
-            {{#> ui/sd-box header-label=(localize "MK_SHADOWDARK.boat.cost")}}
+            <label class="mk-boat-field"><span>{{localize "MK_SHADOWDARK.boat.cost"}}</span>
               <input name="system.cost" type="number" min="0" step="0.01" value="{{mk.system.cost}}" aria-label="{{localize 'MK_SHADOWDARK.boat.cost'}}" {{#unless mk.canEdit}}disabled{{/unless}}>
-            {{/ui/sd-box}}
-            {{#> ui/sd-box header-label=(localize "MK_SHADOWDARK.boat.vesselType")}}
+            </label>
+            <label class="mk-boat-field"><span>{{localize "MK_SHADOWDARK.boat.vesselType"}}</span>
               <input name="system.vesselType" type="text" value="{{mk.system.vesselType}}" aria-label="{{localize 'MK_SHADOWDARK.boat.vesselType'}}" {{#unless mk.canEdit}}disabled{{/unless}}>
-            {{/ui/sd-box}}
-            {{#> ui/sd-box header-label=(localize "MK_SHADOWDARK.boat.speed")}}
+            </label>
+            <label class="mk-boat-field"><span>{{localize "MK_SHADOWDARK.boat.speed"}}</span>
               <input name="system.speed" type="text" value="{{mk.system.speed}}" aria-label="{{localize 'MK_SHADOWDARK.boat.speed'}}" {{#unless mk.canEdit}}disabled{{/unless}}>
-            {{/ui/sd-box}}
+            </label>
           </div>
           <div class="mk-boat-capacity-grid" title="{{localize 'MK_SHADOWDARK.boat.statsHint'}}">
-            {{#> ui/sd-box class="mk-boat-capacity-stat" header-label=(localize "MK_SHADOWDARK.boat.crew")}}
-              <span class="mk-boat-capacity-value {{#if mk.crewOverCapacity}}is-over-capacity{{/if}}"><strong>{{mk.crewCount}}</strong><span aria-hidden="true">/</span><input name="system.crewCapacity" type="number" min="0" step="1" value="{{mk.system.crewCapacity}}" aria-label="{{localize 'MK_SHADOWDARK.boat.crewCapacity'}}" {{#unless mk.canEdit}}disabled{{/unless}}></span>
-            {{/ui/sd-box}}
-            {{#> ui/sd-box class="mk-boat-capacity-stat" header-label=(localize "MK_SHADOWDARK.boat.cargoSlots")}}
+            <div class="mk-boat-capacity-stat"><span class="mk-boat-field-label"><i class="fas fa-users" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.crew"}}</span>
+              <span class="mk-boat-capacity-value {{#if mk.shortCrew}}is-over-capacity{{/if}}"><strong>{{mk.crewCount}}</strong>{{#if mk.requiresCrew}}<span aria-hidden="true">/</span><input name="system.minimumCrew" type="number" min="0" step="1" value="{{mk.minimumCrew}}" aria-label="{{localize 'MK_SHADOWDARK.boat.minimumCrewLabel'}}" {{#unless mk.canEdit}}disabled{{/unless}}>{{/if}}</span>
+            </div>
+            <div class="mk-boat-capacity-stat"><span class="mk-boat-field-label"><i class="fas fa-box-open" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.cargoSlots"}}</span>
               <span class="mk-boat-capacity-value {{#if mk.cargo.overCapacity}}is-over-capacity{{/if}}"><strong>{{mk.cargo.used}}</strong><span aria-hidden="true">/</span><input name="system.cargoCapacity" type="number" min="0" step="1" value="{{mk.system.cargoCapacity}}" aria-label="{{localize 'MK_SHADOWDARK.boat.cargoCapacity'}}" {{#unless mk.canEdit}}disabled{{/unless}}></span>
-            {{/ui/sd-box}}
-            {{#> ui/sd-box class="mk-boat-capacity-stat" header-label=(localize "MK_SHADOWDARK.boat.passengerLabel")}}
+            </div>
+            <div class="mk-boat-capacity-stat"><span class="mk-boat-field-label"><i class="fas fa-person" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.passengerLabel"}}</span>
               <span class="mk-boat-capacity-value mk-boat-passengers {{#if mk.passengerOverCapacity}}is-over-capacity{{/if}}"><strong>{{mk.passengers.length}}</strong><span aria-hidden="true">/</span><span>{{mk.passengerCapacity}}</span></span>
-            {{/ui/sd-box}}
+            </div>
           </div>
-          {{#if mk.minimumCrew}}<p class="{{#if mk.shortCrew}}mk-boat-warning{{else}}mk-boat-hint{{/if}}" role="status">{{localize "MK_SHADOWDARK.boat.minimumCrew" count=mk.minimumCrew}}{{#if mk.shortCrew}} {{localize "MK_SHADOWDARK.boat.shortCrew"}}{{/if}}</p>{{/if}}
-          {{#if mk.crewOverCapacity}}<p class="mk-boat-warning" role="status">{{localize "MK_SHADOWDARK.boat.crewOverCapacity"}}</p>{{/if}}
+          {{#if mk.requiresCrew}}<p class="{{#if mk.shortCrew}}mk-boat-warning{{else}}mk-boat-hint{{/if}}" role="status">{{localize "MK_SHADOWDARK.boat.minimumCrew" count=mk.minimumCrew}}{{#if mk.shortCrew}} {{localize "MK_SHADOWDARK.boat.shortCrew"}}{{/if}}</p>{{else}}<p class="mk-boat-hint">{{localize "MK_SHADOWDARK.boat.noCrewRequired"}}</p>{{/if}}
           {{#if mk.cargo.overCapacity}}<p class="mk-boat-warning" role="status">{{localize "MK_SHADOWDARK.boat.cargoOverCapacity"}}</p>{{/if}}
           {{#if mk.passengerOverCapacity}}<p class="mk-boat-warning" role="status">{{mk.passengerOverCapacity}}</p>{{/if}}
         </aside>
         <div class="mk-boat-main">
           <div class="mk-boat-abilities">
             {{#each mk.itemSections}}
-            <section class="SD-box mk-boat-sheet-card mk-boat-ability-section">
-              <div class="header mk-boat-section-header">
+            <section class="mk-boat-sheet-card mk-boat-ability-section">
+              <div class="mk-boat-section-header">
                 <label>{{label}}</label>
                 <span>{{#if ../mk.canEdit}}<button type="button" class="mk-boat-add-item" data-action="create-boat-item" data-item-type="{{type}}" title="{{addLabel}}" aria-label="{{addLabel}}"><i class="fas fa-plus" aria-hidden="true"></i></button>{{/if}}</span>
               </div>
@@ -73,29 +73,37 @@
               <article class="mk-boat-ability item" data-boat-item-id="{{id}}" data-item-id="{{id}}">
                 <div class="mk-boat-ability-heading">
                   <div class="mk-boat-npc-display">
-                    {{#if feature}}
+                    {{#if attack}}
+                    <a class="rollable mk-attack-formatted" data-action="item-attack" data-item-id="{{id}}">
+                      <i class="fas fa-dice-d20" aria-hidden="true"></i>
+                      <span class="mk-attack-lines">
+                        <span class="mk-attack-main-line">{{attack.count}} <b>{{name}}</b>{{#if attack.bonus}} {{attack.bonus}}{{/if}}{{#if attack.damage}} ({{attack.damage}}){{/if}}</span>
+                        {{#if properties}}<span class="mk-attack-properties-line">{{properties}}</span>{{/if}}
+                      </span>
+                    </a>
+                    {{else}}{{#if feature}}
                     <button type="button" class="mk-boat-feature-name" data-action="display-feature" {{#unless ../../mk.canEdit}}disabled{{/unless}}><i class="fas fa-comment" aria-hidden="true"></i> <b>{{name}}.</b></button>
                     {{{descriptionHTML}}}
-                    {{else}}{{{display}}}{{/if}}
+                    {{else}}{{{display}}}{{/if}}{{/if}}
                   </div>
                   <button type="button" class="mk-boat-item-control" data-action="open-boat-item" title="{{localize 'MK_SHADOWDARK.boat.openAbility'}}" aria-label="{{localize 'MK_SHADOWDARK.boat.openAbility'}}"><i class="fas fa-pen-to-square" aria-hidden="true"></i></button>
                   {{#if ../../mk.canEdit}}<button type="button" class="mk-boat-remove" data-action="remove-boat-item" title="{{localize 'MK_SHADOWDARK.boat.removeItem'}}" aria-label="{{localize 'MK_SHADOWDARK.boat.removeItem'}}"><i class="fas fa-trash" aria-hidden="true"></i></button>{{/if}}
                 </div>
-                {{#if properties}}<p class="mk-boat-ability-properties">{{properties}}</p>{{/if}}
+                {{#unless attack}}{{#if properties}}<p class="mk-boat-ability-properties">{{properties}}</p>{{/if}}{{/unless}}
                 {{#if extraDescription}}<details data-boat-detail="item-{{id}}" {{#if detailsOpen}}open{{/if}}><summary>{{localize "MK_SHADOWDARK.boat.details"}}</summary><div class="mk-boat-ability-description">{{{extraDescription}}}</div></details>{{/if}}
               </article>
               {{else}}<p class="mk-boat-empty">{{emptyLabel}}</p>{{/each}}
             </section>
             {{/each}}
           </div>
-          <section class="SD-box mk-boat-overview-crew">
-            <div class="header mk-boat-section-header"><label>{{localize "MK_SHADOWDARK.boat.crewAboard"}}</label><span class="mk-boat-hint">{{mk.crewCount}}</span></div>
+          <section class="mk-boat-overview-crew">
+            <div class="mk-boat-section-header"><label><i class="fas fa-users" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.crewAboard"}}</label><span class="mk-boat-hint">{{mk.crewCount}}</span></div>
             <div class="mk-boat-overview-roster">
               {{#each mk.crew}}
               <article class="mk-boat-overview-member {{#unless available}}is-missing{{/unless}}" data-crew-uuid="{{actorUuid}}">
                 <button type="button" class="mk-boat-link" data-action="open-crew" {{#unless available}}disabled{{/unless}}>
                   <img src="{{img}}" alt="">
-                  <span><strong>{{name}}{{#if quantity}} × {{quantity}}{{/if}}</strong><small>{{#if role}}{{role}}{{else}}{{localize "MK_SHADOWDARK.boat.unassignedRole"}}{{/if}}{{#unless available}} · {{localize "MK_SHADOWDARK.boat.unavailable"}}{{/unless}}</small></span>
+                  <span><strong>{{name}}{{#if quantity}} × {{quantity}}{{/if}}</strong><small>{{roleLabel}}{{#unless available}} · {{localize "MK_SHADOWDARK.boat.unavailable"}}{{/unless}}</small></span>
                   <i class="fas fa-link" aria-hidden="true"></i>
                 </button>
               </article>
@@ -113,14 +121,14 @@
       </div>
       {{/if}}{{/if}}
       {{#each mk.manifests}}
-      <section class="SD-box mk-boat-sheet-card" data-boat-roster="{{key}}">
-        <div class="header mk-boat-section-header"><label>{{label}}</label><span class="mk-boat-section-total">{{count}} / {{capacity}}</span></div>
-        {{#if (gt count capacity)}}<p class="mk-boat-warning" role="status">{{localize "MK_SHADOWDARK.boat.manifestFull"}}</p>{{/if}}
+      <section class="mk-boat-sheet-card" data-boat-roster="{{key}}">
+        <div class="mk-boat-section-header"><label><i class="fas {{#if crew}}fa-users{{else}}fa-person{{/if}}" aria-hidden="true"></i> {{label}}</label><span class="mk-boat-section-total">{{count}}{{#if crew}}{{#if required}} / {{capacity}} {{localize "MK_SHADOWDARK.boat.required"}}{{/if}}{{else}} / {{capacity}}{{/if}}</span></div>
+        {{#unless crew}}{{#if (gt count capacity)}}<p class="mk-boat-warning" role="status">{{localize "MK_SHADOWDARK.boat.manifestFull"}}</p>{{/if}}{{/unless}}
         <div class="mk-boat-crew-list">
           {{#each people}}
           <article class="mk-boat-crew-row {{#unless available}}is-missing{{/unless}}" data-crew-uuid="{{actorUuid}}">
             <button type="button" class="mk-boat-link" data-action="open-crew" {{#unless available}}disabled{{/unless}}><img src="{{img}}" alt=""><strong>{{name}}</strong>{{#unless available}}<small>{{localize "MK_SHADOWDARK.boat.unavailable"}}</small>{{/unless}}</button>
-            {{#if ../crew}}<div class="mk-boat-crew-fields">{{#if isNpc}}<label class="mk-boat-role mk-boat-quantity"><span>{{localize "MK_SHADOWDARK.boat.crewQuantity"}}</span><input type="number" min="1" step="1" value="{{crewQuantity}}" data-action="crew-quantity" {{#unless ../../mk.canEdit}}disabled{{/unless}}></label>{{/if}}<label class="mk-boat-role"><span>{{localize "MK_SHADOWDARK.boat.role"}}</span><input type="text" value="{{role}}" data-action="crew-role" {{#unless ../../mk.canEdit}}disabled{{/unless}}></label></div>{{/if}}
+            <div class="mk-boat-crew-fields">{{#if ../crew}}{{#if isNpc}}<label class="mk-boat-role mk-boat-quantity"><span>{{localize "MK_SHADOWDARK.boat.crewQuantity"}}</span><input type="number" min="1" step="1" value="{{crewQuantity}}" data-action="crew-quantity" {{#unless ../../mk.canEdit}}disabled{{/unless}}></label>{{/if}}{{/if}}<label class="mk-boat-role"><span>{{localize "MK_SHADOWDARK.boat.role"}}</span><select data-action="crew-role" {{#unless ../../mk.canEdit}}disabled{{/unless}}>{{#each roleChoices}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label></div>
             <span class="mk-boat-roster-actions">
               {{#if ../../mk.canEdit}}<button type="button" class="mk-boat-item-control" data-action="move-aboard" title="{{../moveLabel}}" aria-label="{{../moveLabel}}"><i class="fas fa-right-left" aria-hidden="true"></i></button>{{/if}}
               {{#if ../../mk.canEdit}}<button type="button" class="mk-boat-item-control" data-action="disembark" title="{{localize 'MK_SHADOWDARK.boat.disembark' name=name}}" aria-label="{{localize 'MK_SHADOWDARK.boat.disembark' name=name}}"><i class="fas fa-person-walking-arrow-right" aria-hidden="true"></i></button>{{/if}}</span>
@@ -131,8 +139,8 @@
       {{/each}}
     </div>
     <div class="tab mk-boat-tab-body" data-group="primary" data-tab="cargo">
-      <section class="SD-box mk-boat-sheet-card">
-        <div class="header mk-boat-section-header"><label>{{localize "MK_SHADOWDARK.boat.cargoHold"}}</label><span>{{mk.cargo.used}}/{{mk.cargo.capacity}} {{localize "MK_SHADOWDARK.boat.slots"}} <button type="button" class="mk-boat-info-button" data-action="cargo-help" title="{{localize 'MK_SHADOWDARK.boat.cargoHelpTitle'}}" aria-label="{{localize 'MK_SHADOWDARK.boat.cargoHelpTitle'}}"><i class="fas fa-info" aria-hidden="true"></i></button></span></div>
+      <section class="mk-boat-sheet-card">
+        <div class="mk-boat-section-header"><label><i class="fas fa-box-open" aria-hidden="true"></i> {{localize "MK_SHADOWDARK.boat.cargoHold"}}</label><span>{{mk.cargo.used}}/{{mk.cargo.capacity}} {{localize "MK_SHADOWDARK.boat.slots"}} <button type="button" class="mk-boat-info-button" data-action="cargo-help" title="{{localize 'MK_SHADOWDARK.boat.cargoHelpTitle'}}" aria-label="{{localize 'MK_SHADOWDARK.boat.cargoHelpTitle'}}"><i class="fas fa-info" aria-hidden="true"></i></button></span></div>
         {{#if mk.cargo.overCapacity}}<p class="mk-boat-warning" role="status">{{localize "MK_SHADOWDARK.boat.cargoOverCapacity"}}</p>{{/if}}
         {{#if mk.cargo.pagination.hasPages}}
         <nav class="mk-inventory-pagination" aria-label="{{localize 'MK_SHADOWDARK.inventoryPages.navigation'}}">
@@ -141,20 +149,10 @@
           {{#if mk.cargo.pagination.hasNext}}<button type="button" data-action="cargo-page" data-page="{{mk.cargo.pagination.next}}">{{localize 'MK_SHADOWDARK.inventoryPages.next'}}</button>{{/if}}
         </nav>
         {{/if}}
-        <div class="mk-boat-cargo-grid">
+        <div class="mk-stored-inventory-grid">
           {{#each mk.cargo.items}}
-          <article class="mk-boat-cargo-item" data-cargo-item-id="{{id}}" data-item-quantity="{{quantity}}" data-source-quantity="{{sourceQuantity}}" draggable="{{../mk.canEdit}}">
-            <button type="button" class="mk-boat-cargo-open" data-action="open-cargo" title="{{name}}"><img src="{{img}}" alt="" draggable="false"><strong>{{name}}</strong><small>{{slots}} {{#if (eq slots 1)}}{{localize "MK_SHADOWDARK.boat.slot"}}{{else}}{{localize "MK_SHADOWDARK.boat.slots"}}{{/if}}</small></button>
-            {{#if stackable}}<span class="mk-boat-cargo-stack" title="{{localize 'MK_SHADOWDARK.boat.cargoStackHint'}}">{{quantity}}/{{stackLimit}}</span>{{/if}}
-            {{#if ../mk.canEdit}}
-            <button type="button" class="mk-boat-item-control mk-boat-cargo-actions" popovertarget="mk-boat-actions-{{../mk.sheetId}}-{{@index}}" title="{{localize 'MK_SHADOWDARK.boat.cargoActions' name=name}}" aria-label="{{localize 'MK_SHADOWDARK.boat.cargoActions' name=name}}"><i class="fas fa-ellipsis-vertical" aria-hidden="true"></i></button>
-            <div popover="auto" class="mk-boat-cargo-popover" id="mk-boat-actions-{{../mk.sheetId}}-{{@index}}">
-              <button type="button" data-action="cargo-action" data-operation="transfer">{{localize "MK_SHADOWDARK.boat.transfer"}}</button>
-              <button type="button" data-action="cargo-action" data-operation="discard">{{localize "MK_SHADOWDARK.boat.trashCargo"}}</button>
-            </div>
-            {{/if}}
-          </article>
-          {{else}}<p class="mk-boat-empty">{{localize "MK_SHADOWDARK.boat.noCargo"}}</p>{{/each}}
+          {{> "modules/mk-shadowdark/templates/partials/stored-inventory-item.hbs" this rowClass="mk-boat-cargo-item" openAction="open-cargo" boat=true draggable=../mk.canEdit canManage=../mk.canEdit}}
+          {{else}}<p class="mk-stored-inventory-empty">{{localize "MK_SHADOWDARK.boat.noCargo"}}</p>{{/each}}
         </div>
       </section>
     </div>

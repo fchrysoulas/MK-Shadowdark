@@ -114,8 +114,8 @@ test("Bastion actors have a dedicated type, sheet, and upgrade controls", () => 
   assert.match(template, /data-tab="vault"/);
   assert.match(template, /mk\.bastion\.hasVault/);
   assert.match(template, /data-vault-dropzone="true"/);
-  assert.match(template, /class="mk-bastion-vault-item"/);
-  assert.match(template, /data-action="open-vault-item"/);
+  assert.match(template, /stored-inventory-item\.hbs" this rowClass="mk-bastion-vault-item"/);
+  assert.match(template, /openAction="open-vault-item"/);
   assert.doesNotMatch(template, /data-action="remove-vault-item"/);
   assert.match(template, /data-vault-trash-dropzone="true"/);
   assert.match(template, /class="mk-bastion-vault-trash"/);

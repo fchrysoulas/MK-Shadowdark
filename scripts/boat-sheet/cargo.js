@@ -12,7 +12,7 @@ async function storeBoatCargo(actor, item, card = null) {
     globalThis.ui?.notifications?.warn?.(boatLabel("sourceOwner"));
     return false;
   }
-  const selection = getGroupItemSelection(item, card ?? {}, { allowWholeStack: card === null });
+  const selection = getGroupItemSelection(item, card ?? {}, { allowWholeStack: true, requireQuantity: card !== null });
   if (!selection) {
     globalThis.ui?.notifications?.warn?.(boatLabel("cargoChanged"));
     return false;
@@ -22,7 +22,7 @@ async function storeBoatCargo(actor, item, card = null) {
     globalThis.ui?.notifications?.warn?.(boatLabel("cargoFull", { remaining: cargo.remaining }));
     return false;
   }
-  return (await transferStoredInventoryItem(actor, item, selection, { wholeStack: card === null })) ?? false;
+  return (await transferStoredInventoryItem(actor, item, selection, { wholeStack: selection.remaining === 0 })) ?? false;
 }
 
 export { storeBoatCargo };

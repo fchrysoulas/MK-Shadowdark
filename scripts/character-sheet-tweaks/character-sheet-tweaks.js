@@ -1,4 +1,5 @@
 import { onCharacterSheetRender } from "../libs/sheet-render-adapter.js";
+import { getNpcAttackMainText, getNpcAttackPropertiesText } from "../libs/npc-attack-display.js";
 
 (() => {
   const MODULE_ID = "mk-shadowdark";
@@ -169,71 +170,6 @@ import { onCharacterSheetRender } from "../libs/sheet-render-adapter.js";
       if (typeof property === "string") return property.split(".").pop()?.replace(/[-_]/g, " ") ?? property;
       return property?.name ?? property?.label ?? "";
     }).filter(Boolean).join(", ");
-  }
-
-  async function getNpcAttackPropertiesText(item) {
-    const ranges = Array.from(item.system?.ranges ?? [])
-      .map(localizeRange)
-      .filter(Boolean)
-      .join("/");
-    const attackType = Array.from(item.system?.ranges ?? []).includes("close")
-      ? localizeConfigValue("WEAPON_TYPES", "melee", "Melee")
-      : localizeConfigValue("WEAPON_TYPES", "ranged", "Ranged");
-    const damage = formatNpcAttackDamage(item);
-    const properties = await getPropertyNames(item);
-
-    return [attackType, ranges, damage, properties.join(", ")]
-      .filter(Boolean)
-      .join(" • ");
-  }
-
-  function getNpcAttackMainText(item, fallback) {
-    const count = Number(item.system?.attack?.num) || 1;
-    const name = String(item.name ?? "").trim();
-    const attackBonus = Number(item.system?.bonuses?.attackBonus) || 0;
-    const damage = formatNpcAttackDamage(item);
-    if (!name || !damage) return fallback;
-
-    return `${count} ${name}${attackBonus ? ` +${attackBonus}` : ""} (${damage})`;
-  }
-
-  function formatNpcAttackDamage(item) {
-    const base = String(item.system?.damage?.value ?? "").trim();
-    if (!base) return "";
-
-    const bonus = Number(item.system?.bonuses?.damageBonus) || 0;
-    const special = String(item.system?.damage?.special ?? "").trim();
-    return `${base}${bonus ? `+${bonus}` : ""}${special ? ` + ${special}` : ""}`;
-  }
-
-  async function getPropertyNames(item) {
-    const properties = [];
-    for (const property of Array.from(item.system?.properties ?? [])) {
-      if (property && typeof property === "object") {
-        const name = String(property.name ?? property.label ?? "").trim();
-        if (name) properties.push(name);
-        continue;
-      }
-
-      try {
-        const resolved = await fromUuid(property);
-        const name = String(resolved?.name ?? "").trim();
-        if (name) properties.push(name);
-      } catch (_err) {
-        // Omit unavailable Property documents rather than exposing UUIDs.
-      }
-    }
-    return properties;
-  }
-
-  function localizeRange(range) {
-    const key = CONFIG.SHADOWDARK?.RANGES?.[range];
-    return key ? game.i18n.localize(key) : String(range ?? "");
-  }
-
-  function localizeConfigValue(collection, key, fallback) {
-    const value = CONFIG.SHADOWDARK?.[collection]?.[key];
-    return value ? game.i18n.localize(value) : fallback;
   }
 
   function renderAttackMainLine(mainText, attackName) {

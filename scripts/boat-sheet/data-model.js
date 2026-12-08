@@ -1,5 +1,6 @@
-import { BOAT_ACTOR_TYPE, BOAT_PASSENGER_CAPACITY, isBoatAbility } from "./constants.js";
-import { boatSpeed, countCrew, crewMinimum, getBoatCrew } from "./crew.js";
+import { BOAT_ACTOR_TYPE, isBoatAbility } from "./constants.js";
+import { boatSpeed, getBoatCrew } from "./crew.js";
+import { getBoatOperation, getBoatPassengerCapacity } from "../libs/boat-rules.js";
 
 class BoatDataModel extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -19,15 +20,16 @@ class BoatDataModel extends foundry.abstract.TypeDataModel {
       speed: new fields.StringField({ initial: "" }),
       cost: new fields.NumberField({ required: true, nullable: false, initial: 0, min: 0 }),
       crewCapacity: count(), cargoCapacity: count(),
+      minimumCrew: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 4, min: 0 }),
       crew: roster(true), passengers: roster(),
       notes: new fields.HTMLField(),
     };
   }
 
-  get passengerCapacity() { return BOAT_PASSENGER_CAPACITY; }
+  get passengerCapacity() { return getBoatPassengerCapacity({ system: this }); }
 
   get effectiveSpeed() {
-    return boatSpeed(this.speed, countCrew(getBoatCrew(this.parent)) < crewMinimum(this.crewCapacity));
+    return boatSpeed(this.speed, getBoatOperation(this.parent, getBoatCrew(this.parent)).shortCrew);
   }
 
   // Reuse Shadowdark's NPC attack pipeline without making boats NPCs or replacing system APIs.
@@ -38,7 +40,7 @@ class BoatDataModel extends foundry.abstract.TypeDataModel {
 
   async rollAttack(itemId, config = {}) {
     const item = this.parent?.items?.get?.(itemId);
-    if (!isBoatAbility(item) || item.type === "NPC Feature") return false;
+    if (!isBoatAbility(item) || ["NPC Feature", "Property"].includes(item.type)) return false;
     const npc = globalThis.CONFIG?.Actor?.dataModels?.NPC?.prototype;
     return npc?.rollAttack?.call(this, itemId, config);
   }

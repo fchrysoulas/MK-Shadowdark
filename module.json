@@ -2,7 +2,7 @@
   "id": "mk-shadowdark",
   "title": "MK-Shadowdark",
   "description": "Quality-of-life extras and expansions for the Shadowdark RPG system.",
-  "version": "1.9.38",
+  "version": "1.9.39",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
@@ -87,6 +87,7 @@
     "scripts/auto-damage/damage-traits.js",
     "scripts/sundering/sundering.js",
     "scripts/auto-damage/auto-apply-damage.js",
+    "scripts/libs/npc-attack-display.js",
     "scripts/character-sheet-tweaks/character-sheet-tweaks.js",
     "scripts/libs/downtime-resources.js",
     "scripts/renown/renown.js",
@@ -160,6 +161,7 @@
     "styles/land-battle.css",
     "styles/bastion-sheet.css",
     "styles/boat-sheet.css",
+    "styles/stored-inventory.css",
     "styles/quickdraw-icons.css",
     "styles/group-encounters.css",
     "styles/dialog-v2.css",
@@ -179,6 +181,6 @@
   ],
   "url": "https://github.com/fchrysoulas/MK-Shadowdark",
   "manifest": "https://github.com/fchrysoulas/MK-Shadowdark/releases/latest/download/module.json",
-  "download": "https://github.com/fchrysoulas/MK-Shadowdark/releases/download/v1.9.38/mk-shadowdark.zip",
+  "download": "https://github.com/fchrysoulas/MK-Shadowdark/releases/download/v1.9.39/mk-shadowdark.zip",
   "license": "MIT"
 }

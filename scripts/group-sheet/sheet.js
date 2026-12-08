@@ -42,7 +42,9 @@ import {
 } from "./inventory.js";
 import { rollActorAbility } from "./rolls.js";
 import { isGroupInventoryTransferData } from "../libs/group-inventory-transfer.js";
-import { getGroupItemSelection, buildInventoryCardPage } from "../libs/group-inventory-items.js";
+import { getGroupItemSelection } from "../libs/group-inventory-items.js";
+import { calculateItemSlots } from "../libs/inventory-slots.js";
+import { activateStoredInventoryContextMenu, buildStoredInventoryData, prepareStoredInventoryTemplate } from "../libs/stored-inventory-ui.js";
 import { clampNumber, escapeHtml, numberOrZero } from "./utils.js";
 import { getSettingValue } from "./group-settings.js";
 import { buildRenderMembers, createRenderActorLookup } from "./render-members.js";
@@ -163,7 +165,7 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
     const hasSelection = row.itemQuantity !== undefined || row.sourceQuantity !== undefined;
     const selection = hasSelection ? getGroupItemSelection(item, {
       quantity: row.itemQuantity, sourceQuantity: row.sourceQuantity,
-    }) : null;
+    }, { allowWholeStack: true, requireQuantity: true }) : null;
     if (hasSelection && !selection) {
       event.preventDefault();
       return;
@@ -227,9 +229,11 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
     const members = rosterMembers.filter(isActivePartyMember);
     const memberActors = rosterActors.filter(isActivePartyMember);
 
-    const inventoryPage = buildInventoryCardPage(this.actor.items, { page: this._inventoryPage });
+    await prepareStoredInventoryTemplate();
+    const inventory = buildStoredInventoryData(this.actor.items, 0, { page: this._inventoryPage, slotCalculator: calculateItemSlots });
+    const inventoryPage = inventory.pagination;
     this._inventoryPage = inventoryPage.page;
-    const inventoryItems = inventoryPage.items;
+    const inventoryItems = inventory.items;
     const companions = normalizeCompanions(groupData.companions);
     const inventorySlots = calculateGroupInventorySlots(this.actor, companions);
     const activeTorches = buildActiveTorches(memberActors, this.actor);
@@ -343,6 +347,8 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
         hasMembers: members.length > 0,
         activities: campingActivities,
       },
+      canManageInventory: Boolean(this.isEditable && globalThis.game?.user?.isGM),
+      canDragInventory: this._canDragStart(".mk-shared-item-row[data-item-id]"),
       inventory: {
         pagination: inventoryPage,
         items: inventoryItems,
@@ -1267,25 +1273,11 @@ const defineGroupSheet = ActorSheetBase => class MKGroupSheet extends ActorSheet
   }
 
   _activateInventoryContextMenu(html) {
-    if (this._inventoryContextMenu?.element?.isConnected) void this._inventoryContextMenu.close({ animate: false });
-    const ContextMenu = globalThis.foundry?.applications?.ux?.ContextMenu;
-    const root = html?.nodeType === 1 ? html : html?.[0];
-    if (!ContextMenu || !root || !this.isEditable || !game.user?.isGM) return;
-    class InventoryContextMenu extends ContextMenu {
-      _setPosition(menu, target, options) {
-        menu.classList.add("mk-group-item-context-menu", ...getSheetTheme("group").classes);
-        return super._setPosition(menu, target, options);
-      }
-    }
-    this._inventoryContextMenu = new InventoryContextMenu(root, ".mk-shared-item-row[data-item-id]", [{
-      name: "MK_SHADOWDARK.groupSheet.inventory.trash",
-      icon: '<i class="fas fa-trash" aria-hidden="true"></i>',
-      condition: row => Boolean(this.isEditable && game.user?.isGM && this.actor.items.has(row.dataset.itemId)),
-      callback: row => this._onTrashInventoryCard(row).catch(error => {
-        console.error(`${MODULE_ID} | Could not trash shared inventory item`, error);
-        ui.notifications?.error?.(game.i18n.localize("MK_SHADOWDARK.groupSheet.inventory.trashFailed"));
-      }),
-    }], { jQuery: false, fixed: true });
+    activateStoredInventoryContextMenu(this, html, {
+      theme: "group", selector: ".mk-shared-item-row[data-item-id]", itemIdKey: "itemId",
+      canManage: () => Boolean(this.isEditable && globalThis.game?.user?.isGM),
+      onDelete: row => this._onTrashInventoryCard(row),
+    });
   }
 
   async _onTrashInventoryCard(row) {

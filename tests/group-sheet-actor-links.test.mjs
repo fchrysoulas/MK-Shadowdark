@@ -166,7 +166,7 @@ test("Summary lists group companions, linked assets and boat assignments without
   assert.deepEqual([...categories.keys()], ["Hirelings", "Warbands", "Mounts", "Boats", "Bastions"]);
   assert.match(categories.get("Hirelings").entries[0].detail, /Sailor · Owner: resting · 8 carry slots/);
   assert.match(categories.get("Mounts").entries[0].detail, /Rider: hero · 5 free slots · HP 9\/12/);
-  assert.match(categories.get("Boats").entries[0].detail, /Captain: Ash · 44\/80 crew slots/);
+  assert.match(categories.get("Boats").entries[0].detail, /Captain: Ash · 4/);
   assert.deepEqual(categories.get("Boats").entries[0].assignments, [
     { label: "Crew", text: "sailor × 4" }, { label: "Warbands", text: "warband × 2" },
   ]);
@@ -436,7 +436,7 @@ test("new Boat actors link to groups and display live class, hull, AC, crew and 
   assert.equal(card.isBoatActor, true);
   assert.equal(card.vesselType, "Sloop");
   assert.equal(card.crewSlotsUsed, 1);
-  assert.equal(card.crewSlotCapacity, 7);
+  assert.equal(card.crewSlotCapacity, 4);
   assert.equal(card.hull.max, 80);
   assert.equal(card.ac, 14);
   assert.equal(card.cargo.used, 6);
@@ -722,7 +722,7 @@ test("boat assignments normalize old flags, quantities and missing boats without
     },
     { actorUuid: "Actor.second", captainName: "", crew: [], warbands: [], passengers: [] },
   ]);
-  assert.equal(getBoatCrewSlots(data.boatAssignments[0]), 42);
+  assert.equal(getBoatCrewSlots(data.boatAssignments[0]), 2);
   assert.deepEqual(getGroupData({ getFlag: () => data }), data);
   assert.deepEqual(f.actor.getFlag(), initial);
   assert.deepEqual(getGroupData({ getFlag: () => ({ boats: ["Actor.legacy"], boatAssignments: "bad" }) }).boatAssignments, [
@@ -746,31 +746,33 @@ test("NPC and token drops assign crew and warbands to the boat instead of linkin
   assert.deepEqual(data.members, ["Actor.hero"]);
   assert.deepEqual(data.boatAssignments[0].crew, [{ actorUuid: sailor.uuid, quantity: 1 }]);
   assert.deepEqual(data.boatAssignments[0].warbands, [{ actorUuid: warband.uuid, quantity: 1 }]);
-  assert.equal(getBoatCrewSlots(data.boatAssignments[0]), 21);
+  assert.equal(getBoatCrewSlots(data.boatAssignments[0]), 1);
   assert.equal(f.saves.length, 2);
 });
 
-test("legacy ships count ten passengers separately from sailors and warriors and halve movement below minimum crew", async () => {
+test("legacy vessels use maximum HP for passengers and exclude warbands from required Crew", async () => {
   const f = setup({ boats: ["Actor.vessel"] });
   const vessel = f.linkedActor("vessel");
-  vessel.system.attributes.hp.max = 44;
+  vessel.system.attributes.hp.max = 24;
   vessel.system.move = "30 ft";
+  vessel.items = [{ type: "NPC Feature", name: "Crew (C)" }];
   await f.sheet._addBoatAssignment(vessel.uuid, "crew", f.linkedActor("sailor"));
   await f.sheet._addBoatAssignment(vessel.uuid, "warbands", f.linkedActor("warriors"));
-  for (let i = 0; i < 11; i++) {
-    const traveler = f.linkedActor(`traveler${i}`, "Player");
-    assert.equal(await f.sheet._addBoatAssignment(vessel.uuid, "passengers", traveler), i < 10);
-  }
+  for (let i = 0; i < 5; i++) assert.equal(await f.sheet._addBoatAssignment(vessel.uuid, "passengers", f.linkedActor('traveler'+i,"Player")), i < 4);
   const card = async () => (await f.sheet._buildGroupActorLinks(getGroupData(f.actor), "boats"))[0];
   let ship = await card();
-  assert.equal(ship.assignmentSections[2].entries.length, 10);
-  assert.equal(ship.crewSlotsUsed, 21);
-  assert.equal(ship.minimumCrew, 22);
-  assert.equal(ship.effectiveSpeed, "15 ft");
-  await f.sheet._onChangeBoat(f.boatEvent({ boatUuid: vessel.uuid, uuid: "Actor.sailor", field: "quantity", value: "2" }));
+  assert.equal(ship.passengerCount, 24);
+  assert.equal(ship.crewSlotsUsed, 1);
+  assert.equal(ship.minimumCrew, 4);
+  assert.equal(ship.shortCrew, true);
+  assert.equal(ship.canMove, false);
+  await f.sheet._onChangeBoat(f.boatEvent({ boatUuid: vessel.uuid, uuid: "Actor.sailor", field: "quantity", value: "4" }));
   ship = await card();
   assert.equal(ship.shortCrew, false);
   assert.equal(ship.effectiveSpeed, "30 ft");
+  vessel.items = [];
+  await f.sheet._onChangeBoat(f.boatEvent({ boatUuid: vessel.uuid, uuid: "Actor.sailor", field: "quantity", value: "1" }));
+  assert.equal((await card()).canMove, true);
 });
 
 test("captain and assignment quantities persist per boat and opening or unassigning preserves the NPC", async () => {
@@ -785,7 +787,7 @@ test("captain and assignment quantities persist per boat and opening or unassign
   await f.sheet._onChangeBoat(f.boatEvent({ kind: "warbands", uuid: warband.uuid, field: "quantity", value: "2" }));
   let data = getGroupData(f.actor);
   assert.equal(data.boatAssignments[0].captainName, "Captain Ash");
-  assert.equal(getBoatCrewSlots(data.boatAssignments[0]), 47);
+  assert.equal(getBoatCrewSlots(data.boatAssignments[0]), 7);
   assert.deepEqual(data.boatAssignments[1], { actorUuid: "Actor.second", captainName: "", crew: [], warbands: [], passengers: [] });
   assert.deepEqual(data.bastions, ["Actor.keep"]);
   await f.sheet._onOpenBoatAssignment(f.boatEvent());
@@ -803,7 +805,26 @@ test("captain and assignment quantities persist per boat and opening or unassign
   assert.equal(f.documents.get(warband.uuid), warband);
 });
 
-test("crew capacity uses maximum ship HP, ignores damage and counts 20 slots per warband", async () => {
+test("older vessel minimums persist per actor and crew roles survive Group normalization", async () => {
+  const f = setup({ boats: ["Actor.ship", "Actor.other"] });
+  const ship = f.linkedActor("ship");
+  const other = f.linkedActor("other");
+  ship.items = other.items = [{ type: "NPC Feature", name: "Crew" }];
+  ship.flags = {};
+  ship.update = async data => { ship.flags = { "mk-shadowdark": { boat: { minimumCrew: data["flags.mk-shadowdark.boat.minimumCrew"] } } }; };
+  const sailor = f.linkedActor("sailor");
+  await f.sheet._addBoatAssignment(ship.uuid, "crew", sailor);
+  assert.equal(await f.sheet._onChangeBoat(f.boatEvent({ boatUuid: ship.uuid, field: "minimumCrew", value: "1" })), true);
+  await f.sheet._onChangeBoat(f.boatEvent({ boatUuid: ship.uuid, uuid: sailor.uuid, field: "role", value: "captain" }));
+  const cards = await f.sheet._buildGroupActorLinks(getGroupData(f.actor), "boats");
+  assert.equal(cards[0].minimumCrew, 1);
+  assert.equal(cards[0].canMove, true);
+  assert.equal(cards[1].minimumCrew, 4);
+  assert.equal(cards[1].canMove, false);
+  assert.equal(getGroupData(f.actor).boatAssignments[0].crew[0].role, "captain");
+});
+
+test("passenger capacity uses maximum ship HP and counts twenty people per warband", async () => {
   const f = setup({ boats: ["Actor.boat"] });
   const boat = f.linkedActor("boat");
   const warband = f.linkedActor("warband");
@@ -812,14 +833,14 @@ test("crew capacity uses maximum ship HP, ignores damage and counts 20 slots per
   assert.equal(await f.sheet._onChangeBoat(quantityEvent("4")), true);
   assert.equal(await f.sheet._onChangeBoat(quantityEvent("5")), false);
   const sailor = f.linkedActor("sailor");
-  assert.equal(await f.sheet._addBoatAssignment(boat.uuid, "crew", sailor), false);
+  assert.equal(await f.sheet._addBoatAssignment(boat.uuid, "crew", sailor), true);
   let [card] = await f.sheet._buildGroupActorLinks(getGroupData(f.actor), "boats");
-  assert.equal(card.crewSlotsUsed, 80);
-  assert.equal(card.crewSlotCapacity, 80);
+  assert.equal(card.passengerCount, 80);
+  assert.equal(card.passengerCapacity, 80);
   assert.equal(card.crewSlotsRemaining, 0);
   boat.system.attributes.hp.value = 0;
   [card] = await f.sheet._buildGroupActorLinks(getGroupData(f.actor), "boats");
-  assert.equal(card.crewSlotCapacity, 80, "damage does not reduce crew capacity");
+  assert.equal(card.passengerCapacity, 80, "damage does not reduce passenger capacity");
   assert.equal(card.overCapacity, false);
   boat.system.attributes.hp.max = 10;
   [card] = await f.sheet._buildGroupActorLinks(getGroupData(f.actor), "boats");
@@ -831,8 +852,8 @@ test("crew capacity uses maximum ship HP, ignores damage and counts 20 slots per
   boat.system.attributes.hp.max = 40;
   [card] = await f.sheet._buildGroupActorLinks(getGroupData(f.actor), "boats");
   assert.equal(card.overCapacity, false);
-  assert.equal(card.crewSlotCapacity, 40);
-  assert.equal(f.warnings.length, 3);
+  assert.equal(card.passengerCapacity, 40);
+  assert.equal(f.warnings.length, 2);
 });
 
 test("boat assignment mutations reject non-NPCs, items, self links, unknown boats and invalid quantities", async () => {
@@ -876,7 +897,7 @@ test("only an editable GM can manage crew, warbands and captain names", async ()
   assert.equal(getGroupData(f.actor).boatAssignments[0].captainName, "Ash");
 });
 
-test("zero maximum HP or unavailable boats reject more crew while existing assignments can be reduced or removed", async () => {
+test("zero HP blocks passengers while trained crew remains independent of accommodation", async () => {
   const f = setup({ boats: ["Actor.boat", "Compendium.deleted.boat"], boatAssignments: [
     { actorUuid: "Compendium.deleted.boat", crew: [{ actorUuid: "Actor.sailor", quantity: 2 }] },
   ] });
@@ -888,7 +909,7 @@ test("zero maximum HP or unavailable boats reject more crew while existing assig
     if (uuid.startsWith("Compendium.")) throw new Error("Pack deleted");
     return f.documents.get(uuid);
   };
-  assert.equal(await f.sheet._addBoatAssignment(boat.uuid, "crew", sailor), false);
+  assert.equal(await f.sheet._addBoatAssignment(boat.uuid, "crew", sailor), true);
   assert.equal(await f.sheet._addBoatAssignment("Compendium.deleted.boat", "warbands", warband), false);
   assert.equal(await f.sheet._onChangeBoat(f.boatEvent({ boatUuid: "Compendium.deleted.boat", field: "quantity", value: "3" })), false);
   assert.equal(await f.sheet._onChangeBoat(f.boatEvent({ boatUuid: "Compendium.deleted.boat", field: "quantity", value: "1" })), true);
@@ -913,7 +934,7 @@ test("boat cards use live assignment names and leave missing or hidden NPCs remo
   assert.equal(card.assignmentSections[0].entries[0].name, "New sailor name");
   assert.equal(card.assignmentSections[0].entries[1].available, false);
   assert.equal(card.assignmentSections[1].entries[0].available, false);
-  assert.equal(card.crewSlotsUsed, 23);
+  assert.equal(card.crewSlotsUsed, 3);
   await f.sheet._onOpenBoatAssignment(f.boatEvent({ uuid: "Actor.hidden" }));
   assert.equal(f.documents.get("Actor.hidden").sheet.opens, 0);
   await f.sheet._onRemoveBoatAssignment(f.boatEvent({ kind: "warbands", uuid: "Compendium.deleted.warband" }));

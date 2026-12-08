@@ -1,7 +1,8 @@
 import { GROUP_ACTOR_LINKS, BOAT_ASSIGNMENT_KINDS } from "./assets.js";
 import { resolveActorFromUuid } from "./actors.js";
-import { getBoatCrewSlots, getGroupData } from "./activities.js";
-import { BOAT_PASSENGER_CAPACITY, boatLabel } from "../boat-sheet/constants.js";
+import { getGroupData } from "./activities.js";
+import { boatLabel } from "../boat-sheet/constants.js";
+import { getBoatPassengerCapacity, getBoatPassengerCount, normalizeBoatRole } from "../libs/boat-rules.js";
 import { getBoardingPassengers } from "../boat-sheet/crew.js";
 
 function boatAssignmentContext(element, groupData) {
@@ -21,13 +22,13 @@ function canManageLinks(sheet) {
   return false;
 }
 
-async function hasCrewCapacity(sheet, boat, previousSlots) {
-  const used = getBoatCrewSlots(boat);
+async function hasPassengerCapacity(sheet, boat, previousSlots) {
+  const used = getBoatPassengerCount(boat);
   if (used <= previousSlots) return true;
   const actor = await sheet._resolveLinkedActor(boat.actorUuid, "NPC");
-  const capacity = sheet._getBoatCrewCapacity(actor);
+  const capacity = getBoatPassengerCapacity(actor);
   if (actor?.type === "NPC" && used <= capacity) return true;
-  ui.notifications.warn(`This boat has ${capacity} crew slots (equal to its maximum HP); that assignment would use ${used}.`);
+  ui.notifications.warn(boatLabel("passengerLimit", { count: capacity }));
   sheet.render(false);
   return false;
 }
@@ -37,14 +38,17 @@ export async function addBoatAssignment(sheet, boatUuid, kind, actor) {
   const groupData = getGroupData(sheet.actor);
   const boat = groupData.boatAssignments.find(entry => entry.actorUuid === boatUuid);
   if (!boat) return false;
+  if (!await sheet._resolveLinkedActor(boatUuid, "NPC")) return false;
   if (kind === "passengers") {
     if (!actor?.uuid || !["Player", "NPC"].includes(actor.type) || actor.uuid === boatUuid) return false;
     const people = await getBoardingPassengers(actor);
     const aboard = new Set(BOAT_ASSIGNMENT_KINDS.flatMap(key => boat[key].map(entry => entry.actorUuid)));
     const additions = people.filter(person => !aboard.has(person.uuid));
     if (!additions.length) return false;
-    if (boat.passengers.length + additions.length > BOAT_PASSENGER_CAPACITY) {
-      ui.notifications.warn(boatLabel("passengerLimit"));
+    const vessel = await sheet._resolveLinkedActor(boatUuid, "NPC");
+    const capacity = getBoatPassengerCapacity(vessel);
+    if (getBoatPassengerCount(boat) + additions.length > capacity) {
+      ui.notifications.warn(boatLabel("passengerLimit", { count: capacity }));
       return false;
     }
     boat.passengers.push(...additions.map(person => ({ actorUuid: person.uuid, quantity: 1 })));
@@ -60,10 +64,10 @@ export async function addBoatAssignment(sheet, boatUuid, kind, actor) {
     ui.notifications.info(`${actor.name} is already assigned here. Change its quantity to add more.`);
     return false;
   }
-  const previousSlots = getBoatCrewSlots(boat);
+  const previousSlots = getBoatPassengerCount(boat);
   boat[kind].push({ actorUuid: actor.uuid, quantity: 1 });
   boat.passengers = boat.passengers.filter(entry => entry.actorUuid !== actor.uuid);
-  if (!await hasCrewCapacity(sheet, boat, previousSlots)) return false;
+  if (!await hasPassengerCapacity(sheet, boat, previousSlots)) return false;
   await sheet._saveGroupData(groupData);
   sheet.render(false);
   return true;
@@ -75,7 +79,17 @@ export async function changeBoat(sheet, element) {
   const { boat, kind, assignment } = boatAssignmentContext(element, groupData);
   if (!boat) return false;
   const field = element.dataset.boatField;
-  if (field === "captainName") {
+  if (field === "minimumCrew") {
+    const minimum = Number(element.value);
+    if (!Number.isSafeInteger(minimum) || minimum < 0) return false;
+    const vessel = await sheet._resolveLinkedActor(boat.actorUuid, "NPC");
+    if (!vessel?.update) return false;
+    await vessel.update({ "flags.mk-shadowdark.boat.minimumCrew": minimum });
+    sheet.render(false);
+    return true;
+  } else if (field === "role" && assignment) {
+    assignment.role = normalizeBoatRole(element.value, kind === "crew" ? "crew" : "passengers");
+  } else if (field === "captainName") {
     boat.captainName = String(element.value ?? "").trim();
   } else if (field === "quantity" && assignment && kind !== "passengers") {
     const quantity = Number(element.value);
@@ -83,9 +97,10 @@ export async function changeBoat(sheet, element) {
       sheet.render(false);
       return false;
     }
-    const previousSlots = getBoatCrewSlots(boat);
+    const previousSlots = getBoatPassengerCount(boat);
+    if (kind === "crew" && quantity > assignment.quantity && !await sheet._resolveLinkedActor(boat.actorUuid, "NPC")) return false;
     assignment.quantity = quantity;
-    if (!await hasCrewCapacity(sheet, boat, previousSlots)) return false;
+    if (!await hasPassengerCapacity(sheet, boat, previousSlots)) return false;
   } else return false;
   await sheet._saveGroupData(groupData);
   sheet.render(false);

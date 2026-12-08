@@ -13,6 +13,7 @@ import { canManageActorItems, getVaultTransferData, transferVaultItemToActor, va
 import { getSheetTheme, bindSheetThemeToggle } from "../libs/sheet-themes.js";
 import { getGroupItemSelection } from "../libs/group-inventory-items.js";
 import { discardStoredInventoryItem, transferStoredInventoryItem } from "../libs/stored-inventory-service.js";
+import { activateStoredInventoryContextMenu, deleteStoredInventoryItem, prepareStoredInventoryTemplate } from "../libs/stored-inventory-ui.js";
 
 
 function getBastionType(key) {
@@ -245,7 +246,15 @@ const defineBastionSheet = ActorSheetBase => class MKBastionSheet extends ActorS
     return `modules/${MODULE_ID}/templates/bastion-sheet.hbs`;
   }
 
+  _disableFields(form) {
+    super._disableFields(form);
+    for (const button of form.querySelectorAll("[data-action='open-vault-item'], [data-action='open-defense-actor'], [data-action='vault-page'], [data-action='toggle-sheet-theme']")) {
+      button.disabled = false;
+    }
+  }
+
   async getData(options = {}) {
+    await prepareStoredInventoryTemplate();
     const context = await super.getData(options);
     const state = getBastionState(this.actor);
     const installedCount = state.upgrades.length;
@@ -260,6 +269,8 @@ const defineBastionSheet = ActorSheetBase => class MKBastionSheet extends ActorS
       hpMax
     );
 
+    const vault = buildVaultData(this.actor.items, undefined, { page: this._vaultPage });
+    this._vaultPage = vault.pagination.page;
     context.mk = {
       isBastion: true,
       theme: getSheetTheme("bastion"),
@@ -287,7 +298,7 @@ const defineBastionSheet = ActorSheetBase => class MKBastionSheet extends ActorS
           incomplete: defenses.warbands.some(entry => !entry.hasWages),
         },
         vault: {
-          ...buildVaultData(this.actor.items),
+          ...vault,
           gold: Math.max(0, Math.floor(getNumber(this.actor.system?.coins?.gp, 0))),
         },
         upgrades: buildUpgradeData(state.upgrades, state.type.upgrades, canEdit),
@@ -302,6 +313,14 @@ const defineBastionSheet = ActorSheetBase => class MKBastionSheet extends ActorS
   activateListeners(html) {
     super.activateListeners(html);
     bindSheetThemeToggle(html, "bastion");
+    this._activateVaultContextMenu(html);
+    html.find("[data-action='vault-page']").on("click", event => {
+      event.preventDefault();
+      const page = Number(event.currentTarget.dataset.page);
+      if (!Number.isSafeInteger(page) || page < 0) return;
+      this._vaultPage = page;
+      this.render(false);
+    });
 
     html.find("[data-action='change-bastion-type']").on("change", event => {
       this._onChangeBastionType(event);
@@ -455,6 +474,19 @@ const defineBastionSheet = ActorSheetBase => class MKBastionSheet extends ActorS
     }
 
     item.sheet?.render(true);
+  }
+
+  _activateVaultContextMenu(html) {
+    activateStoredInventoryContextMenu(this, html, {
+      theme: "bastion", selector: ".mk-bastion-vault-item[data-vault-item-id]", itemIdKey: "vaultItemId",
+      canManage: () => canManageVault(this), onDelete: row => this._onDeleteVaultItem(row),
+    });
+  }
+
+  async _onDeleteVaultItem(row) {
+    return deleteStoredInventoryItem(this, row, {
+      theme: "bastion", itemIdKey: "vaultItemId", canManage: () => canManageVault(this),
+    });
   }
 
   async _onUpdateVaultGold(event) {

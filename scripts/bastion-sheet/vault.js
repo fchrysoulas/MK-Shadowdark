@@ -1,9 +1,9 @@
 import { BASTION_VAULT_CAPACITY } from "./constants.js";
-import { buildInventoryData } from "../libs/inventory-slots.js";
+import { buildStoredInventoryData } from "../libs/stored-inventory-ui.js";
 
-function buildVaultData(items, capacity = BASTION_VAULT_CAPACITY) {
+function buildVaultData(items, capacity = BASTION_VAULT_CAPACITY, options = {}) {
   const number = Number(capacity);
-  return buildInventoryData(items, Math.max(1, Number.isFinite(number) ? number : BASTION_VAULT_CAPACITY));
+  return buildStoredInventoryData(items, Math.max(1, Number.isFinite(number) ? number : BASTION_VAULT_CAPACITY), options);
 }
 
 export { buildVaultData };

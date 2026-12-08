@@ -156,3 +156,20 @@ test("expired requests and sessions without a GM cannot mutate stored inventorie
   assert.equal(source.items.size, 1);
   assert.match(f.warnings[0], /active GM/);
 });
+
+test("the removed Boat menu-transfer request cannot move cargo", async () => {
+  const f = fixture();
+  const boat = f.actor("retired-boat", "mk-shadowdark.boat");
+  const hero = f.actor("retired-destination");
+  const gear = f.item(boat);
+  let status;
+  await f.runAs(f.gm, () => handleStoredInventoryRequest({
+    id: "retired-boat-menu-unload", timestamp: Date.now(), author: f.owner,
+    getFlag: () => ({ status: "pending", requestId: "retired-boat-menu-unload", authorityId: f.gm.id,
+      action: "unload", sourceItemUuid: gear.uuid, targetActorUuid: hero.uuid, quantity: 1, sourceQuantity: 1 }),
+    async update(changes) { status = changes["flags.mk-shadowdark.storedInventoryTransfer"].status; },
+  }));
+  assert.equal(status, "rejected");
+  assert.equal(boat.items.get(gear.id), gear);
+  assert.equal(hero.items.size, 0);
+});

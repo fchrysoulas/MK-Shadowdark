@@ -1,11 +1,14 @@
-import { BOAT_ACTOR_TYPE, BOAT_SHEET_ID, BOAT_ITEM_SECTIONS, BOAT_PASSENGER_CAPACITY, MODULE_ID, boatLabel, isBoatAbility } from "./constants.js";
-import { getBoatCrew, buildBoatCrewData, resolveCrewActor, resolveAboardActor, getBoardingPassengers, draggedPartyMember, isParty, boatSpeed, countCrew, crewMinimum } from "./crew.js";
+import { BOAT_ACTOR_TYPE, BOAT_SHEET_ID, BOAT_ITEM_SECTIONS, MODULE_ID, boatLabel, isBoatAbility } from "./constants.js";
+import { getBoatCrew, buildBoatCrewData, resolveCrewActor, resolveAboardActor, getBoardingPassengers, draggedPartyMember, isParty, boatSpeed, countCrew } from "./crew.js";
+import { getBoatOperation, getBoatPassengerCapacity, normalizeBoatRole } from "../libs/boat-rules.js";
 import { storeBoatCargo } from "./cargo.js";
-import { buildGearInventoryData } from "../libs/inventory-slots.js";
-import { buildInventoryCardPage, getGroupItemSelection } from "../libs/group-inventory-items.js";
-import { canUnloadBoatCargoTo, discardStoredInventoryItem, unloadBoatCargo } from "../libs/stored-inventory-service.js";
+import { getGroupItemSelection } from "../libs/group-inventory-items.js";
+import { calculateItemSlots } from "../libs/inventory-slots.js";
+import { activateStoredInventoryContextMenu, buildStoredInventoryData, deleteStoredInventoryItem, prepareStoredInventoryTemplate } from "../libs/stored-inventory-ui.js";
 import { canManageActorItems, getVaultTransferData } from "../libs/bastion-vault-transfer.js";
 import { confirmGmDialog } from "../libs/dialog-v2.js";
+import { getSheetTheme, bindSheetThemeToggle } from "../libs/sheet-themes.js";
+import { getNpcAttackDisplayData, getNpcAttackPropertiesText } from "../libs/npc-attack-display.js";
 
 const ActorSheetBase = globalThis.foundry?.appv1?.sheets?.ActorSheet;
 
@@ -67,20 +70,20 @@ class MKBoatSheet extends ActorSheetBase {
     context.activeEffects = Array.from(this.actor.allApplicableEffects?.() ?? []).filter(effect => !effect.isSuppressed);
     context.predefinedEffects = await sdSystem()?.effects?.getPredefinedEffectsList?.() ?? {};
     context.hiddenSections = { activeEffects: this._activeEffectsCollapsed };
-    const cargo = buildGearInventoryData(cargoItems, this.actor.system?.cargoCapacity);
-    cargo.pagination = buildInventoryCardPage(cargoItems, { page: this._cargoPage });
+    await prepareStoredInventoryTemplate();
+    const cargo = buildStoredInventoryData(cargoItems, this.actor.system?.cargoCapacity, { page: this._cargoPage, slotCalculator: calculateItemSlots });
     this._cargoPage = cargo.pagination.page;
-    cargo.items = cargo.pagination.items;
     const openDetails = new Set(Array.from(this.form?.querySelectorAll("details[data-boat-detail][open]") ?? [],
       detail => detail.dataset.boatDetail));
-    const excess = passengers.length - BOAT_PASSENGER_CAPACITY;
-    const minimumCrew = crewMinimum(this.actor.system.crewCapacity);
-    const crewCount = countCrew(crew);
-    const shortCrew = crewCount < minimumCrew;
+    const passengerCapacity = getBoatPassengerCapacity(this.actor);
+    const excess = passengers.length - passengerCapacity;
+    const operation = getBoatOperation(this.actor, crew);
+    const { minimumCrew, crewCount, shortCrew } = operation;
     const last = this._lastDisembarked;
     context.mk = {
-      sheetId: this.appId, crewCount, aboardCount: crewCount + passengers.length,
-      passengerCapacity: BOAT_PASSENGER_CAPACITY, minimumCrew, shortCrew,
+      theme: getSheetTheme("boat"),
+      sheetId: this.appId, ...operation, aboardCount: countCrew(crew) + passengers.length,
+      passengerCapacity,
       effectiveSpeed: boatSpeed(this.actor.system.speed, shortCrew),
       lastDisembarked: last && ![...crew, ...passengers].some(p => p.actorUuid === last.entry.actorUuid) ? last.entry : null,
       canEdit: this.canManageBoat,
@@ -88,11 +91,10 @@ class MKBoatSheet extends ActorSheetBase {
       repairEstimate: missing ? boatLabel("repairEstimate", { hp: missing, cost: missing * repairRate(this.actor.system.cost, hp.max) }) : "",
       system: this.actor.system, crew, passengers,
       manifests: [
-        { key: "crew", label: boatLabel("crewManifest"), people: crew, count: crewCount, capacity: this.actor.system.crewCapacity, crew: true, moveLabel: boatLabel("toPassengers"), empty: boatLabel("noCrew") },
-        { key: "passengers", label: boatLabel("passengerManifest"), people: passengers, count: passengers.length, capacity: BOAT_PASSENGER_CAPACITY, moveLabel: boatLabel("toCrew"), empty: boatLabel("noPassengers") }
+        { key: "crew", label: boatLabel("crewManifest"), people: crew, count: crewCount, capacity: minimumCrew, required: operation.requiresCrew, crew: true, moveLabel: boatLabel("toPassengers"), empty: boatLabel("noCrew") },
+        { key: "passengers", label: boatLabel("passengerManifest"), people: passengers, count: passengers.length, capacity: passengerCapacity, moveLabel: boatLabel("toCrew"), empty: boatLabel("noPassengers") }
       ],
       passengerOverCapacity: excess > 0 ? boatLabel(excess === 1 ? "onePassengerOver" : "passengersOver", { count: excess }) : "",
-      crewOverCapacity: crewCount > Number(this.actor.system?.crewCapacity ?? 0),
       cargo,
       itemSections: await this._buildItemSections(editor, openDetails),
       notesHTML: editor?.enrichHTML ? await editor.enrichHTML(notes, {
@@ -110,28 +112,29 @@ class MKBoatSheet extends ActorSheetBase {
       items: await Promise.all(items.filter(item => item.type === section.type).map(async item => {
         const system = item.system ?? {};
         const bonus = Number(system.bonuses?.attackBonus ?? 0);
-        const feature = item.type === "NPC Feature";
-        const special = item.type === "NPC Special Attack";
+        const feature = ["NPC Feature", "Property"].includes(item.type);
+        const attack = item.type === "NPC Attack" ? getNpcAttackDisplayData(item) : null;
         const ranges = Array.from(system.ranges ?? []).map(range => {
           const key = globalThis.CONFIG?.SHADOWDARK?.RANGES?.[range];
           return key ? globalThis.game?.i18n?.localize?.(key) ?? range : range;
         }).join("/");
-        const properties = typeof item.getPropertyItems === "function" ? await item.getPropertyItems() : [];
+        const properties = attack ? await getNpcAttackPropertiesText(item)
+          : (typeof item.getPropertyItems === "function" ? await item.getPropertyItems() : []).filter(Boolean).map(property => property.name).join(", ");
         const descriptionHTML = system.description && editor?.enrichHTML ? await editor.enrichHTML(system.description, {
           secrets: this.actor.isOwner, relativeTo: item,
         }) : "";
-        const display = feature ? "" : await foundry.applications.handlebars.renderTemplate(
-          `systems/shadowdark/templates/_partials/${special ? "npc-special-attack" : "npc-attack"}.hbs`, {
+        const display = feature || attack ? "" : await foundry.applications.handlebars.renderTemplate(
+          "systems/shadowdark/templates/_partials/npc-special-attack.hbs", {
             itemId: item.id, attackName: item.name, attackType: system.attackType,
             numAttacks: foundry.utils.escapeHTML(String(system.attack?.num ?? 1)), ranges, attackBonus: bonus,
             baseDamage: system.damage?.value, bonusDamage: Number(system.bonuses?.damageBonus ?? 0),
             special: system.damage?.special ?? "", description: descriptionHTML,
           });
         return {
-          id: item.id, name: item.name, feature, display, descriptionHTML,
+          id: item.id, name: item.name, feature, attack, display, descriptionHTML,
           extraDescription: item.type === "NPC Attack" ? descriptionHTML : "",
           detailsOpen: openDetails.has(`item-${item.id}`),
-          properties: properties.filter(Boolean).map(property => property.name).join(", "),
+          properties,
         };
       })),
     })));
@@ -139,6 +142,7 @@ class MKBoatSheet extends ActorSheetBase {
 
   activateListeners(html) {
     super.activateListeners(html);
+    bindSheetThemeToggle(html, "boat");
     html.find("[data-action='cargo-page']").on("click", event => {
       event.preventDefault();
       const page = Number(event.currentTarget.dataset.page);
@@ -151,7 +155,7 @@ class MKBoatSheet extends ActorSheetBase {
     this._activateEffectControls(html.find(".tab-effects"));
     for (const [action, event, method] of [
       ["open-crew", "click", "_onOpenCrew"], ["disembark", "click", "_onRemoveCrew"],
-      ["undo-disembark", "click", "_onUndoDisembark"], ["cargo-action", "click", "_onCargoAction"],
+      ["undo-disembark", "click", "_onUndoDisembark"],
       ["crew-role", "change", "_onCrewRole"], ["crew-quantity", "change", "_onCrewQuantity"], ["open-cargo", "click", "_onOpenCargo"],
       ["move-aboard", "click", "_onMoveAboard"],
       ["cargo-help", "click", "_onCargoHelp"],
@@ -193,7 +197,7 @@ class MKBoatSheet extends ActorSheetBase {
     const rate = repairRate(this.actor.system.cost, max);
     const quote = hp => boatLabel("repairPrice", { cost: hp * rate });
     const amount = await foundry.applications.api.DialogV2.prompt({
-      classes: ["mk-boat-dialog"],
+      classes: ["mk-boat-dialog", ...getSheetTheme("boat").classes],
       window: { title: boatLabel("repairHull") }, rejectClose: false,
       content: `<label>${boatLabel("repairAmount")} <input type="number" name="hp" min="1" max="${missing}" step="1" value="${missing}" required></label>
         <p data-repair-price aria-live="polite">${quote(missing)}</p>`,
@@ -220,7 +224,7 @@ class MKBoatSheet extends ActorSheetBase {
 
   _disableFields(form) {
     super._disableFields(form);
-    for (const button of form.querySelectorAll("[data-action='open-crew'], [data-action='open-cargo'], [data-action='cargo-help'], [data-action='open-boat-item'], [data-action='cargo-page']")) {
+    for (const button of form.querySelectorAll("[data-action='open-crew'], [data-action='open-cargo'], [data-action='cargo-help'], [data-action='open-boat-item'], [data-action='cargo-page'], [data-action='toggle-sheet-theme']")) {
       button.disabled = button.dataset.action === "open-crew"
         && Boolean(button.closest(".is-missing"));
     }
@@ -245,7 +249,7 @@ class MKBoatSheet extends ActorSheetBase {
     const card = event.target?.closest?.("[data-cargo-item-id]")?.dataset;
     const item = this.actor.items?.get?.(card?.cargoItemId);
     if (!item || !event.dataTransfer) return;
-    const selection = getGroupItemSelection(item, { quantity: card.itemQuantity, sourceQuantity: card.sourceQuantity });
+    const selection = getGroupItemSelection(item, { quantity: card.itemQuantity, sourceQuantity: card.sourceQuantity }, { allowWholeStack: true, requireQuantity: true });
     if (!selection) {
       event.preventDefault();
       globalThis.ui?.notifications?.warn?.(boatLabel("cargoChanged"));
@@ -320,8 +324,8 @@ class MKBoatSheet extends ActorSheetBase {
   }
 
   _hasPassengerSpace(count) {
-    if (count <= BOAT_PASSENGER_CAPACITY) return true;
-    globalThis.ui?.notifications?.warn?.(boatLabel("passengerLimit"));
+    if (count <= getBoatPassengerCapacity(this.actor)) return true;
+    globalThis.ui?.notifications?.warn?.(boatLabel("passengerLimit", { count: getBoatPassengerCapacity(this.actor) }));
     return false;
   }
 
@@ -423,14 +427,15 @@ class MKBoatSheet extends ActorSheetBase {
 
   async _onCrewRole(event) {
     const uuid = this._crewUuid(event);
-    const role = String(event.currentTarget.value ?? "").trim();
+    const role = normalizeBoatRole(event.currentTarget.value, this._roster(event));
     return this._queueChange(async () => {
       if (!this.canManageBoat) return;
-      const crew = getBoatCrew(this.actor);
+      const roster = this._roster(event);
+      const crew = getBoatCrew(this.actor, roster);
       const member = crew.find(entry => entry.actorUuid === uuid);
       if (!member) return;
       member.role = role;
-      await this.actor.update({ "system.crew": crew });
+      await this.actor.update({ [`system.${roster}`]: crew });
     });
   }
 
@@ -472,7 +477,7 @@ class MKBoatSheet extends ActorSheetBase {
     const confirmed = await confirmGmDialog({
       title: boatLabel("removeItem"), content: boatLabel("removeItemPrompt", { name: name.innerHTML }),
       yes: { label: boatLabel("removeItem") }, no: { label: boatLabel("close"), default: true },
-      classes: ["mk-boat-dialog"],
+      classes: ["mk-boat-dialog", ...getSheetTheme("boat").classes],
     });
     if (!confirmed) return false;
     return this._queueChange(async () => {
@@ -485,7 +490,7 @@ class MKBoatSheet extends ActorSheetBase {
     event.preventDefault();
     if (!this.canManageBoat) return false;
     const item = this._boatItem(event);
-    if (!item || item.type === "NPC Feature" || (item.type === "NPC Special Attack" && !Number(item.system.bonuses?.attackBonus))) return false;
+    if (!item || ["NPC Feature", "Property"].includes(item.type) || (item.type === "NPC Special Attack" && !Number(item.system.bonuses?.attackBonus))) return false;
     return this.actor.system?.rollAttack?.(item.id, { skipPrompt: Boolean(event.shiftKey) });
   }
 
@@ -494,7 +499,7 @@ class MKBoatSheet extends ActorSheetBase {
     const item = this._boatItem(event);
     if (!this.canManageBoat || !item) return false;
     const descriptiveSpecial = item.type === "NPC Special Attack" && !Number(item.system.bonuses?.attackBonus);
-    if (!descriptiveSpecial && item.type !== "NPC Feature") return false;
+    if (!descriptiveSpecial && !["NPC Feature", "Property"].includes(item.type)) return false;
     const chat = globalThis.shadowdark?.chat ?? game.shadowdark?.chat;
     return chat?.showItemCard?.(item.uuid);
   }
@@ -531,98 +536,23 @@ class MKBoatSheet extends ActorSheetBase {
     return new DialogV2({
       window: { title: boatLabel("cargoHelpTitle") },
       position: { width: 560 },
-      classes: ["mk-boat-dialog"],
+      classes: ["mk-boat-dialog", ...getSheetTheme("boat").classes],
       content: `<article class="mk-boat-cargo-help"><p>${boatLabel("cargoHint")}</p></article>`,
       buttons: [{ action: "close", label: boatLabel("close"), default: true }],
     }).render(true);
   }
 
-  async _onTransferCargo(row) {
-    if (!this.canManageBoat) return false;
-    const { cargoItemId, itemQuantity, sourceQuantity } = row.dataset;
-    const item = this.actor.items.get(cargoItemId);
-    const selection = item && getGroupItemSelection(item, { quantity: itemQuantity, sourceQuantity });
-    if (!selection) { ui.notifications.warn(boatLabel("cargoChanged")); return false; }
-    const aboard = new Set([...getBoatCrew(this.actor), ...getBoatCrew(this.actor, "passengers")].map(person => person.actorUuid));
-    const destinations = Array.from(game.actors.values()).filter(actor => canUnloadBoatCargoTo(actor, game.user))
-      .sort((a, b) => Number(aboard.has(b.uuid)) - Number(aboard.has(a.uuid)) || a.name.localeCompare(b.name));
-    if (!destinations.length) { ui.notifications.warn(boatLabel("noDestinations")); return false; }
-    const options = destinations.map((actor, index) => `<option value="${index}">${foundry.utils.escapeHTML(actor.name)}</option>`);
-    const transfer = await foundry.applications.api.DialogV2.prompt({
-      classes: ["mk-boat-dialog"],
-      window: { title: boatLabel("transferTitle", { name: item.name }) }, rejectClose: false,
-      content: `<label>${boatLabel("destination")} <select name="destination">${options.join("")}</select></label>
-        <label>${boatLabel("quantity")} <input name="quantity" type="number" min="1" max="${selection.sourceQuantity}" value="${selection.quantity}" step="1" required></label>`,
-      ok: { label: boatLabel("transfer"), callback: (_event, button) => ({
-        target: destinations[button.form.elements.destination.value], quantity: button.form.elements.quantity.valueAsNumber
-      }) }
-    });
-    if (!transfer?.target || !this.canManageBoat) return false;
-    if (!await unloadBoatCargo(transfer.target, item, transfer.quantity, selection.sourceQuantity)) {
-      ui.notifications.warn(boatLabel("transferFailed"));
-      return false;
-    }
-    return true;
-  }
-
-  async _onCargoAction(event) {
-    const button = event.currentTarget;
-    const row = button.closest("[data-cargo-item-id]");
-    button.closest("[popover]")?.hidePopover();
-    if (button.dataset.operation === "transfer") return this._onTransferCargo(row);
-    if (button.dataset.operation === "discard") return this._onTrashCargoCard(row);
-  }
-
   _activateCargoContextMenu(html) {
-    if (this._cargoContextMenu?.element?.isConnected) void this._cargoContextMenu.close({ animate: false });
-    const ContextMenu = globalThis.foundry?.applications?.ux?.ContextMenu;
-    const root = html?.nodeType === 1 ? html : html?.[0];
-    if (!ContextMenu || !root || !this.canManageBoat) return;
-    class CargoContextMenu extends ContextMenu {
-      _setPosition(menu, target, options) {
-        menu.classList.add("mk-boat-item-context-menu");
-        return super._setPosition(menu, target, options);
-      }
-    }
-    this._cargoContextMenu = new CargoContextMenu(root, ".mk-boat-cargo-item[data-cargo-item-id]", [{
-      name: "MK_SHADOWDARK.boat.transfer",
-      icon: '<i class="fas fa-right-left" aria-hidden="true"></i>',
-      condition: row => Boolean(this.canManageBoat && this.actor.items?.get?.(row.dataset.cargoItemId)),
-      callback: row => this._onTransferCargo(row).catch(error => this._reportError(error)),
-    }, {
-      name: "MK_SHADOWDARK.boat.trashCargo",
-      icon: '<i class="fas fa-trash" aria-hidden="true"></i>',
-      condition: row => Boolean(this.canManageBoat && this.actor.items?.get?.(row.dataset.cargoItemId)),
-      callback: row => this._onTrashCargoCard(row).catch(error => this._reportError(error)),
-    }], { jQuery: false, fixed: true });
+    activateStoredInventoryContextMenu(this, html, {
+      theme: "boat", selector: ".mk-boat-cargo-item[data-cargo-item-id]", itemIdKey: "cargoItemId",
+      canManage: () => this.canManageBoat, onDelete: row => this._onTrashCargoCard(row),
+    });
   }
 
   async _onTrashCargoCard(row) {
-    if (!this.canManageBoat) return false;
-    const { cargoItemId: itemId, itemQuantity: quantity, sourceQuantity } = row?.dataset ?? {};
-    const item = this.actor.items?.get?.(itemId);
-    const selection = item && getGroupItemSelection(item, { quantity, sourceQuantity });
-    if (!selection) {
-      globalThis.ui?.notifications?.warn?.(boatLabel("cargoChanged"));
-      return false;
-    }
-    const name = document.createElement("span");
-    name.textContent = item.name;
-    const confirmed = await confirmGmDialog({
-      title: boatLabel("trashCargoTitle"),
-      content: boatLabel("trashCargoPrompt", { name: name.innerHTML, quantity: selection.quantity }),
-      yes: { label: boatLabel("trashCargo") },
-      no: { label: boatLabel("close"), default: true },
-      classes: ["mk-boat-dialog"],
+    return deleteStoredInventoryItem(this, row, {
+      theme: "boat", itemIdKey: "cargoItemId", canManage: () => this.canManageBoat,
     });
-    if (!confirmed) return false;
-    const current = this.actor.items?.get?.(itemId);
-    const selected = current === item && getGroupItemSelection(current, { quantity, sourceQuantity });
-    if (!this.canManageBoat || !selected) {
-      globalThis.ui?.notifications?.warn?.(boatLabel("cargoChanged"));
-      return false;
-    }
-    return Boolean(await discardStoredInventoryItem(current, selected));
   }
 
   async _onChangeInput(event) {
@@ -644,7 +574,7 @@ class MKBoatSheet extends ActorSheetBase {
       }
       formData["system.cost"] = number;
     }
-    const countFields = ["attributes.ac.value", "attributes.hp.value", "attributes.hp.max", "crewCapacity", "cargoCapacity"];
+    const countFields = ["attributes.ac.value", "attributes.hp.value", "attributes.hp.max", "crewCapacity", "minimumCrew", "cargoCapacity"];
     for (const path of countFields) {
       const key = `system.${path}`;
       if (!Object.hasOwn(formData, key)) continue;

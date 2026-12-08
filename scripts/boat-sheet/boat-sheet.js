@@ -1,12 +1,12 @@
 import { BOAT_ACTOR_TYPE, BOAT_SHEET_ID } from "./constants.js";
 import { getBoatCrew } from "./crew.js";
-import { registerCrewRolls } from "./crew-rolls.js";
+import { registerBoatMovement } from "./movement.js";
 import { registerBoatSheet } from "./registration.js";
 import { MKBoatSheet } from "./sheet.js";
 import { queueLinkedSheetRefresh } from "../libs/linked-sheet-refresh.js";
 
 Hooks.once("init", registerBoatSheet);
-registerCrewRolls();
+registerBoatMovement();
 for (const hook of ["updateActor", "deleteActor"]) {
   Hooks.on(hook, actor => {
     if (!actor?.uuid) return;

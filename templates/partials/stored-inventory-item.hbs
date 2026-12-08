@@ -1,0 +1,9 @@
+<article class="mk-stored-item {{rowClass}}" data-item-id="{{id}}" data-item-quantity="{{quantity}}" data-source-quantity="{{quantity}}" {{#if boat}}data-cargo-item-id="{{id}}"{{/if}} {{#if vault}}data-vault-item-id="{{id}}"{{/if}} draggable="{{draggable}}" title="{{localize 'MK_SHADOWDARK.storedInventory.hint'}}">
+  <button type="button" class="mk-stored-item-main" data-action="{{openAction}}" {{#if vault}}data-vault-item-id="{{id}}"{{/if}} title="{{localize 'MK_SHADOWDARK.storedInventory.open' name=name}}">
+    <span class="mk-stored-item-image">
+      <img src="{{img}}" alt="" aria-hidden="true" draggable="false">
+      <span class="mk-stored-item-quantity" aria-label="{{localize 'MK_SHADOWDARK.storedInventory.quantity' quantity=quantity}}">{{quantity}}</span>
+    </span>
+    <span class="mk-stored-item-name">{{name}}</span>
+  </button>
+</article>
